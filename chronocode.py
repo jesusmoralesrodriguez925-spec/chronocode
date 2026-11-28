@@ -978,7 +978,7 @@ def main():
                                "explicarte cómo proteger un sistema propio.", style="yellow"))
             continue
         historial.append({"role": "user", "content": linea})
-        estado = console.status("ChronoCode pensando...", spinner="dots")
+        estado = console.status("ChronoCode pensando... (Ctrl+C o Vol- + C para cancelar)", spinner="dots")
         ESTADO_SPINNER["activo"] = estado
         estado.start()
         respuesta = None
