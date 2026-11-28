@@ -14,7 +14,7 @@
 
 </div>
 
-ChronoCode lee tu proyecto, crea y edita archivos, ejecuta comandos y pruebas, y te pide confirmación antes de cada acción que modifique algo. Recuerda lo que le pidas que recuerde. Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas.
+ChronoCode lee tu proyecto, crea, edita y borra archivos, ejecuta comandos y pruebas, y te pide confirmación antes de cada acción que modifique algo. Recuerda lo que le pidas que recuerde. Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas.
 
 > **Estado:** probado en Termux (Android) con Groq y Gemini. Los demás proveedores están registrados y se probarán con clave real. Windows, macOS y Linux no están verificados.
 
@@ -56,7 +56,7 @@ chronocode
 | Hugging Face | `HUGGINGFACE_API_KEY` | Pendiente de prueba con clave |
 | Meta AI | `LLAMA_API_KEY` | Pendiente de prueba con clave |
 
-El agente usa los proveedores en el orden de la tabla. Si uno falla, pasa al siguiente. Si ves un aviso como "límite de uso" o "sin conexión", el agente te dice qué pasó y sigue con el siguiente.
+El agente usa los proveedores en el orden de la tabla. Si uno falla, pasa al siguiente y te dice el motivo en una línea: clave no válida, límite de uso, o sin conexión.
 
 ## Comandos
 
@@ -79,7 +79,19 @@ Escribe `/` para ver el menú. Al seguir escribiendo, se filtra. Con Enter ejecu
 | `/diff` | Muestra los cambios de git con colores |
 | `/rewind` | Deshace el último cambio hecho por el agente |
 
-Cualquier otro texto se envía al agente. Por ejemplo: `crea un archivo prueba.py con un print de hola`.
+## Comandos de terminal con `!`
+
+Escribe `!` seguido del comando y se ejecuta directamente en tu Termux, sin pasar por el modelo ni pedir confirmación:
+
+```
+!ls
+!echo hola
+!git status
+```
+
+La línea se muestra en amarillo como comando de terminal. Los comandos peligrosos (como `rm -rf /`) siguen bloqueados por la lista de seguridad.
+
+**Limitación:** `!cd` no cambia la carpeta del agente, porque cada comando corre en un proceso aparte. Para trabajar en otra carpeta, sal del agente, entra en esa carpeta y vuelve a abrirlo. Puedes usar `!cd carpeta && ls` para ver su contenido en una sola orden.
 
 ## Herramientas del agente
 
@@ -88,10 +100,13 @@ Cualquier otro texto se envía al agente. Por ejemplo: `crea un archivo prueba.p
 | `Read` | Lee un archivo completo | No |
 | `Write` | Crea un archivo nuevo desde cero | Sí, muestra el contenido con colores |
 | `Edit` | Cambia solo una parte de un archivo, sin borrar lo demás | Sí, muestra el cambio |
-| `Bash` | Ejecuta un comando de Termux | Sí, después de la denylist |
+| `Delete` | Borra un archivo o una carpeta legal dentro de la carpeta de trabajo | Sí, muestra qué va a borrar |
+| `Bash` | Ejecuta un comando de Termux | Sí, después de la lista de seguridad |
 | `Glob` | Busca archivos por nombre o patrón | No |
 | `Grep` | Busca texto dentro de los archivos, con número de línea | No |
 | `run_tests` | Detecta y ejecuta las pruebas del proyecto | Sí, como cualquier comando |
+
+`Delete` no borra la carpeta de trabajo, tu carpeta personal, `.env`, `.git` ni archivos fuera de la carpeta de trabajo. Un archivo borrado se puede recuperar con `/rewind`.
 
 ## Memoria a largo plazo
 
@@ -102,15 +117,15 @@ ChronoCode guarda lo que le pidas recordar en un archivo `Chrono.md` en tu carpe
 /memory
 ```
 
-Lo puedes revisar o editar cuando quieras con cualquier editor de texto.
+Puedes revisar o editar ese archivo con cualquier editor de texto.
 
 ## Seguridad
 
-- **Carpeta de trabajo:** el agente solo escribe dentro de la carpeta desde la que lo abriste.
-- **Archivos sensibles:** no escribe en `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
-- **Denylist de comandos:** bloquea comandos destructivos o de sistema, como `rm -rf /`, `mkfs`, `dd` sobre discos, `shutdown`, `sudo` y descargas que se ejecutan directamente con `curl | sh`.
+- **Carpeta de trabajo:** el agente solo escribe y borra dentro de la carpeta desde la que lo abriste.
+- **Archivos sensibles:** no escribe ni borra `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
+- **Lista de comandos peligrosos:** bloquea comandos destructivos o de sistema, como `rm -rf /`, `mkfs`, `dd` sobre discos, `shutdown`, `sudo` y descargas que se ejecutan directamente con `curl | sh`.
 - **Peticiones no permitidas:** el agente las rechaza antes de llamar al modelo (malware, robo de cuentas o contraseñas, ataques a sistemas de terceros, fraude).
-- **Confirmación:** ningún archivo se escribe ni ningún comando se ejecuta sin tu respuesta `s`.
+- **Confirmación:** ningún archivo se escribe ni se borra, y ningún comando del modelo se ejecuta, sin tu respuesta `s`. Los comandos que escribes tú con `!` se ejecutan directamente.
 - **Claves:** `.env` se crea con permisos solo para tu usuario, y las claves no se muestran en pantalla.
 
 Estas capas reducen el riesgo, pero no sustituyen tu criterio: lee cada cambio y cada comando antes de aceptarlo.
@@ -123,13 +138,14 @@ Estas capas reducen el riesgo, pero no sustituyen tu criterio: lee cada cambio y
 
 ## Límites conocidos
 
-- **Límites de uso de los proveedores:** los planes gratuitos devuelven límites por minuto o por día. El agente lo indica y pasa al siguiente proveedor.
-- **Archivos grandes:** `Read` envía al modelo los primeros 8 000 caracteres; el agente lo indica.
+- **Límites de uso de los proveedores:** los planes gratuitos tienen límites por minuto o por día. El agente lo indica y pasa al siguiente proveedor.
+- **Archivos grandes:** `Read` envía al modelo los primeros 8 000 caracteres, y el agente lo indica.
 - **Conexiones lentas:** las peticiones con varias herramientas pueden tardar con una red inestable.
+- **Cambio de carpeta:** `!cd` no cambia la carpeta del agente (ver la sección de `!`).
 
 ## Pendiente
 
-- Probar los proveedores que aún no tienen clave de prueba.
+- Probar los proveedores que aún no tienen clave.
 - Verificar Windows, macOS y Linux.
 
 ## Versión anterior
