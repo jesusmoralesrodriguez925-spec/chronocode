@@ -11,6 +11,7 @@ import os
 import re
 import time
 import shlex
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -28,6 +29,8 @@ from rich.text import Text
 try:
     from prompt_toolkit import PromptSession
     from prompt_toolkit.completion import Completer, Completion
+    from prompt_toolkit.application import get_app
+    from prompt_toolkit.styles import Style as PTStyle
     PT_OK = True
 except ImportError:
     PT_OK = False
@@ -150,6 +153,8 @@ TEMAS_NO_PERMITIDOS = (
 
 REGLAS = (
     "Eres ChronoCode, un asistente de programación. Responde en español. "
+    "Si el usuario escribe ! al inicio, es un comando que ya se ejecutó en su terminal: "
+    "nunca uses el signo ! para negar ni escribas ! dentro de los comandos que propongas. "
     "Cuando muestres código, usa SIEMPRE bloques de Markdown con tres comillas invertidas al inicio "
     "y al final, sin sangría. Indica SIEMPRE el lenguaje real del código (```go, ```php, ```python, ```bash, ```html...), "
     "nunca lo dejes vacío ni pongas text para código. "
@@ -205,7 +210,9 @@ def confirmar(pregunta):
 def explicar_error(texto):
     """Convierte un error técnico en un aviso corto y claro para el usuario."""
     t = str(texto).lower()
-    if "401" in t or "403" in t or "invalid api key" in t or "unauthorized" in t or "api key" in t and "invalid" in t:
+    if "name or service" in t or "no address" in t or "resolve" in t or "max retries" in t or "connection" in t:
+        return "No hay conexión con el proveedor (red o DNS). Cambia de red e inténtalo de nuevo."
+    if "401" in t or "403" in t or "invalid api key" in t or "unauthorized" in t:
         return "Tu API Key no es válida o no tiene permiso. Revísala con /key."
     if "402" in t or "insufficient" in t or "quota" in t and "exceeded" in t:
         return "Se acabó el saldo o la cuota de este proveedor. Prueba otro con /proveedores."
@@ -395,10 +402,56 @@ def Grep(pattern, path="."):
     return "\n".join(encontrados) or "Sin coincidencias."
 
 
+def ejecutar_directo(cmd):
+    """Comando escrito por el usuario con !: sin modelo y sin pedir confirmación, pero con denylist."""
+    motivo = es_prohibido(cmd)
+    if motivo:
+        return f"BLOQUEADO: {motivo}"
+    try:
+        r = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                           timeout=120, cwd=os.getcwd())
+    except subprocess.TimeoutExpired:
+        return "ERROR: el comando tardó demasiado."
+    except OSError as e:
+        return f"ERROR al ejecutar: {e}"
+    salida = (r.stdout + r.stderr).strip() or "(sin salida)"
+    return salida[-MAX_SALIDA:]
+
+
+def Delete(path):
+    """Borra un archivo o una carpeta legal dentro de la carpeta de trabajo. Siempre pide confirmación."""
+    p = Path(path).expanduser()
+    ok, motivo = ruta_permitida(str(p))
+    if not ok:
+        return f"BLOQUEADO: {motivo}."
+    resuelto = p.resolve()
+    if resuelto in (Path.cwd().resolve(), Path.home().resolve()):
+        return "BLOQUEADO: no se puede borrar la carpeta de trabajo ni tu carpeta personal."
+    if not p.exists():
+        return f"ERROR: no existe {path}."
+    if p.is_dir():
+        total = sum(1 for x in p.rglob("*") if x.is_file())
+        detalle = f"carpeta con {total} archivo(s)"
+    else:
+        detalle = "archivo"
+    console.print(Panel(f"Vas a borrar: {path} ({detalle})", title="Borrar", border_style="red", expand=False))
+    if not confirmar(f"¿Borrar {path} definitivamente?"):
+        return "CANCELADO por el usuario."
+    try:
+        if p.is_file():
+            respaldar(path)   # permite /rewind para archivos
+            p.unlink()
+        else:
+            shutil.rmtree(p)
+    except OSError as e:
+        return f"ERROR al borrar: {e}"
+    return f"OK: {path} borrado."
+
+
 HERRAMIENTAS = {
     "Read": read_file, "Write": write_file, "Edit": edit_file,
     "Bash": run_command, "run_tests": run_tests,
-    "Glob": Glob, "Grep": Grep,
+    "Glob": Glob, "Grep": Grep, "Delete": Delete,
 }
 
 
@@ -416,6 +469,8 @@ ESQUEMAS = [
     _esquema("Edit", "Cambia solo una parte de un archivo existente (por ejemplo un color o una línea con error). No borra lo demás.",
              {"path": {"type": "string"}, "old_string": {"type": "string"}, "new_string": {"type": "string"}},
              ["path", "old_string", "new_string"]),
+    _esquema("Delete", "Borra un archivo o una carpeta del proyecto. Úsala solo si el usuario lo pide claramente. Siempre pide confirmación.",
+             {"path": {"type": "string"}}, ["path"]),
     _esquema("Glob", "Busca archivos por nombre o patrón, por ejemplo **/*.py. Úsala para encontrar archivos.",
              {"pattern": {"type": "string"}, "root": {"type": "string"}}, ["pattern"]),
     _esquema("Grep", "Busca un texto o expresión regular dentro de los archivos. Úsala para encontrar dónde aparece algo.",
@@ -653,7 +708,7 @@ def manejar_comando(linea, historial):
             return True
         salida = run_command(arg)
         historial.append({"role": "user", "content": "Salida del comando que ejecuté:\n" + salida[:MAX_SALIDA]})
-        print(salida)
+        print(re.sub(r"\n?\[exit -?\d+\]$", "", salida))
         return True
     if cmd == "/key":
         print(_pedir_clave())
@@ -779,13 +834,36 @@ if PT_OK:
                 if cmd.startswith(texto):
                     yield Completion(cmd + (" " if cmd in CON_ARGUMENTO else ""), start_position=-len(texto), display_meta=desc)
 
-    _sesion = PromptSession(completer=ComandosCompleter(), complete_while_typing=True, key_bindings=_teclas_menu())
+    ESTILO_PROMPT = PTStyle.from_dict({
+    "bang": "bg:#3b2f00 #facc15 bold",
+    "etiqueta": "#facc15 italic",
+    "normal": "#22c55e bold",
+})
+
+
+def _prompt_dinamico():
+    """Prompt verde normal; si la línea empieza con !, cambia a amarillo con la etiqueta."""
+    try:
+        texto = get_app().current_buffer.text
+    except Exception:
+        texto = ""
+    if texto.startswith("!"):
+        return [("class:etiqueta", " Comando de terminal ▸ ")]
+    return [("class:normal", "> ")]
+
+
+_sesion = PromptSession(completer=ComandosCompleter(), complete_while_typing=True,
+                        key_bindings=_teclas_menu(), style=ESTILO_PROMPT)
 
 
 def leer_linea():
     """Lee la petición del usuario, con menú de comandos si está disponible."""
     if PT_OK:
-        return _sesion.prompt("\n> ").strip()
+        linea = _sesion.prompt(_prompt_dinamico).strip()
+        if linea.startswith("!"):
+            linea = linea[1:].strip()
+            return "!" + linea
+        return linea
     return input("\n> ").strip()
 
 
@@ -882,6 +960,12 @@ def main():
             console.clear()
             nombres = " > ".join(p["nombre"] for p in proveedores_activos()) or "ninguno"
             mostrar_banner(nombres)
+            continue
+        if linea.startswith("!"):
+            cmd = linea[1:].strip()
+            if cmd:
+                console.print(Text(f"$ {cmd}", style="dim"))
+                console.print(Text(ejecutar_directo(cmd)))
             continue
         if linea.startswith("/"):
             if not manejar_comando(linea, historial):
