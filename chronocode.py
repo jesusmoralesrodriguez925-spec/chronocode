@@ -197,6 +197,10 @@ ESTADO_SPINNER = {"activo": None}
 
 def confirmar(pregunta):
     """Pregunta s/N. Pausa el spinner para que no tape la respuesta."""
+    if os.environ.get("CHRONO_CONFIRMAR") == "0":
+        # Solo para pruebas automáticas (benchmark): aprueba sin preguntar
+        print(f"[auto] {pregunta} -> s")
+        return True
     spinner = ESTADO_SPINNER["activo"]
     if spinner is not None:
         spinner.stop()
