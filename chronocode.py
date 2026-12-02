@@ -76,7 +76,7 @@ PROVEEDORES = [
      "modelo": "gpt-4o-mini"},
     {"nombre": "Gemini", "env": "GEMINI_API_KEY",
      "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-     "modelo": "gemini-2.5-flash"},
+     "modelo": "gemini-3.5-flash-lite"},
     {"nombre": "DeepSeek", "env": "DEEPSEEK_API_KEY", "url": "https://api.deepseek.com/chat/completions",
      "modelo": "deepseek-chat"},
     {"nombre": "Anthropic", "env": "ANTHROPIC_API_KEY",
@@ -95,6 +95,7 @@ PROVEEDORES = [
 ]
 
 MAX_MENSAJES_ENVIO = 30    # mensajes del historial que se envían al modelo
+MAX_CORRECCIONES = 3       # intentos de corregir tras un fallo de pruebas o comando
 MAX_PASOS = 10              # pasos de herramientas por petición
 EXTENSION_A_LENGUAJE = {
     ".py": "python", ".js": "javascript", ".ts": "typescript", ".jsx": "jsx", ".tsx": "tsx",
@@ -582,6 +583,7 @@ def responder(historial):
         recientes = recientes[1:]
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt()}] + recientes
     hechos = []
+    correcciones = 0
     for _ in range(MAX_PASOS):
         msg = None
         for prov in provs:
@@ -613,6 +615,12 @@ def responder(historial):
             if resultado.startswith(("BLOQUEADO", "CANCELADO")):
                 console.print(Text(f"⛔ {nombre}: {resultado}", style="yellow"))
             hechos.append(f"- {nombre}: {resultado.splitlines()[0][:150] if resultado else ''}")
+            if nombre in ("run_tests", "Bash") and (resultado.startswith("ERROR") or "[exit " in resultado and "[exit 0]" not in resultado):
+                correcciones += 1
+                if correcciones > MAX_CORRECCIONES:
+                    resultado += "\n[Límite de correcciones alcanzado: no sigo intentando.]"
+                else:
+                    resultado += "\n[Falló. Lee el error, corrige el código y vuelve a ejecutar. Intento " + str(correcciones) + " de " + str(MAX_CORRECCIONES) + ".]"
             mensajes.append({"role": "tool", "tool_call_id": llamada["id"], "content": resultado})
     return "Se alcanzó el límite de pasos para esta petición."
 
