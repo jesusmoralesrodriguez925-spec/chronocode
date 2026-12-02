@@ -293,6 +293,53 @@ def rewind():
 MAX_LECTURA = 8000   # caracteres máximos que se envían al modelo por archivo
 
 
+import ast as _ast
+
+MAPA_ARCHIVO = Path(".chronocode_mapa.json")
+EXCLUIR_DIRS = {".git", "node_modules", "__pycache__", ".chronocode_backups", "venv", ".venv"}
+
+
+def generar_mapa(raiz="."):
+    """Mapa de los archivos Python del proyecto: clases y funciones con su línea."""
+    mapa = {}
+    for archivo in sorted(Path(raiz).rglob("*.py")):
+        if any(parte in EXCLUIR_DIRS for parte in archivo.parts):
+            continue
+        try:
+            arbol = _ast.parse(archivo.read_text(encoding="utf-8", errors="replace"))
+        except (SyntaxError, OSError):
+            mapa[str(archivo)] = {"error": "no se pudo leer"}
+            continue
+        simbolos = []
+        for nodo in arbol.body:
+            if isinstance(nodo, _ast.ClassDef):
+                simbolos.append(f"class {nodo.name} (línea {nodo.lineno})")
+            elif isinstance(nodo, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                simbolos.append(f"def {nodo.name} (línea {nodo.lineno})")
+        mapa[str(archivo)] = simbolos
+    MAPA_ARCHIVO.write_text(json.dumps(mapa, ensure_ascii=False, indent=2), encoding="utf-8")
+    return mapa
+
+
+def mapa_para_prompt():
+    """Versión compacta del mapa para el contexto del modelo (vacía si no existe)."""
+    if not MAPA_ARCHIVO.exists():
+        return ""
+    try:
+        mapa = json.loads(MAPA_ARCHIVO.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    lineas = []
+    for archivo, simbolos in mapa.items():
+        if isinstance(simbolos, dict):
+            continue
+        lineas.append(archivo + ": " + ("; ".join(simbolos) if simbolos else "(sin clases ni funciones)"))
+    if not lineas:
+        return ""
+    return ("\n\nMapa del proyecto (archivos Python y sus clases y funciones; lee un archivo con Read "
+            "solo si lo necesitas):\n" + "\n".join(lineas[:200]))
+
+
 def read_file(path):
     try:
         texto = Path(path).read_text(encoding="utf-8", errors="replace")
@@ -581,7 +628,7 @@ def responder(historial):
     recientes = historial[-MAX_MENSAJES_ENVIO:]
     while recientes and recientes[0]["role"] != "user":
         recientes = recientes[1:]
-    mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt()}] + recientes
+    mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt()}] + recientes
     hechos = []
     correcciones = 0
     for _ in range(MAX_PASOS):
@@ -638,6 +685,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
+    ("/mapa", "Genera el mapa de tu proyecto Python (clases y funciones)"),
     ("/remember", "Guarda algo en tu memoria a largo plazo (Chrono.md)"),
     ("/memory", "Muestra tu memoria a largo plazo"),
 ]
@@ -797,6 +845,11 @@ def manejar_comando(linea, historial):
     if cmd == "/memory":
         contenido = leer_memoria().strip()
         print(contenido if contenido else "Aún no tienes memoria guardada. Usa /remember TEXTO.")
+        return True
+    if cmd == "/mapa":
+        mapa = generar_mapa(".")
+        total = sum(len(v) for v in mapa.values() if isinstance(v, list))
+        print(f"Mapa generado: {len(mapa)} archivos Python, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
         return True
     if cmd == "/rewind":
         print(rewind())
