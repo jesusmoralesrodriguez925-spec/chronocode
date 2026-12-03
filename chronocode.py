@@ -24,6 +24,7 @@ from rich.console import Console
 from rich.layout import Layout
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.rule import Rule
 from rich.syntax import Syntax
 from rich.text import Text
 try:
@@ -54,7 +55,7 @@ def mostrar_banner(proveedores):
     """Dibuja una sola vez el banner: mascota a la izquierda, textos a la derecha."""
     mascota = Text("\n".join(FRAME_IDLE), style="bold green", no_wrap=True)
     derecha = Text()
-    derecha.append("ChronoCode v1.0", style="bold green")
+    derecha.append("ChronoCode v2.0", style="bold green")
     derecha.append("\n>_ agente de IA para tu terminal", style="cyan")
     derecha.append("\nProveedores: " + proveedores, style="green")
     layout = Layout()
@@ -1278,6 +1279,7 @@ def main():
             nombres = " > ".join(p["nombre"] for p in proveedores_activos()) or "ninguno"
             mostrar_banner(nombres)
             continue
+        console.print(Rule(style="dim"))
         if linea.startswith("!"):
             cmd = linea[1:].strip()
             if cmd:
@@ -1311,7 +1313,14 @@ def main():
         if respuesta is None:
             continue
         ULTIMA["texto"] = respuesta
-        console.print(Markdown(marcar_bloques_sin_lenguaje(respuesta), code_theme="monokai"))
+        console.print(Rule(title="ChronoCode", style="green"))
+        _md = Markdown(marcar_bloques_sin_lenguaje(respuesta), code_theme="monokai")
+        if respuesta.count("\n") > 60:
+            with console.pager(styles=True):
+                console.print(_md)
+        else:
+            console.print(_md)
+        console.print(Rule(style="dim"))
 
 
 if __name__ == "__main__":
