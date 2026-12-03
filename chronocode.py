@@ -406,13 +406,33 @@ def run_command(cmd):
         return "ERROR: el comando tardó demasiado."
 
 
+def analisis_estatico(raiz="."):
+    """Revisa sintaxis de los .py del proyecto antes de las pruebas. Solo informa, no bloquea."""
+    problemas = []
+    for archivo in sorted(Path(raiz).rglob("*.py")):
+        if any(parte in EXCLUIR_DIRS for parte in archivo.parts):
+            continue
+        try:
+            _ast.parse(archivo.read_text(encoding="utf-8", errors="replace"), filename=str(archivo))
+        except SyntaxError as e:
+            problemas.append(f"{archivo}:{e.lineno}: error de sintaxis: {e.msg}")
+    return problemas
+
+
 def run_tests():
+    problemas = analisis_estatico(".")
+    if problemas:
+        console.print(Text(f"Análisis previo: {len(problemas)} error(es) de sintaxis", style="yellow"))
+        for linea in problemas[:20]:
+            console.print(Text("  " + linea, style="yellow"))
+    aviso = ("Análisis previo: " + str(len(problemas)) + " error(es) de sintaxis:\n"
+             + "\n".join(problemas[:20]) + "\n\n") if problemas else ""
     """Detecta y ejecuta las pruebas del proyecto."""
     if Path("package.json").is_file() and '"test"' in Path("package.json").read_text(encoding="utf-8"):
-        return run_command("npm test")
+        return aviso + run_command("npm test")
     if any(Path(".").glob("test_*.py")) or Path("tests").is_dir():
-        return run_command("python3 -m pytest -q || python3 -m unittest discover -q")
-    return "No encontré pruebas (package.json con 'test', test_*.py o carpeta tests/)."
+        return aviso + run_command("python3 -m pytest -q || python3 -m unittest discover -q")
+    return aviso + "No encontré pruebas (package.json con 'test', test_*.py o carpeta tests/)."
 
 
 MAX_RESULTADOS = 200
@@ -688,6 +708,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
+    ("/entorno", "Muestra las versiones de tu sistema y del proyecto"),
     ("/mapa", "Genera el mapa de tu proyecto Python (clases y funciones)"),
     ("/remember", "Guarda algo en tu memoria a largo plazo (Chrono.md)"),
     ("/memory", "Muestra tu memoria a largo plazo"),
@@ -853,6 +874,21 @@ def manejar_comando(linea, historial):
         mapa = generar_mapa(".")
         total = sum(len(v) for v in mapa.values() if isinstance(v, list))
         print(f"Mapa generado: {len(mapa)} archivos Python, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
+        return True
+    if cmd == "/entorno":
+        import platform, sys as _sys
+        print(f"Sistema: {platform.system()} {platform.release()} ({platform.machine()})")
+        print(f"Python: {_sys.version.split()[0]}")
+        for prog in ("node", "git", "pip"):
+            r = subprocess.run([prog, "--version"], capture_output=True, text=True)
+            version = (r.stdout or r.stderr).strip().splitlines()[0] if (r.stdout or r.stderr) else "no instalado"
+            print(f"{prog}: {version}")
+        req = Path("requirements.txt")
+        if req.exists():
+            print("Dependencias del proyecto (requirements.txt):")
+            print(req.read_text(encoding="utf-8").strip())
+        else:
+            print("Este proyecto no tiene requirements.txt.")
         return True
     if cmd == "/rewind":
         print(rewind())
