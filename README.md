@@ -2,9 +2,10 @@
 
 <img src="assets/chronocode.png" alt="ChronoCode" width="320">
 
-# ChronoCode
+# ChronoCode 2.0
 
-**Un agente de programación con IA para tu terminal, de código abierto.**
+**Un agente de programación en tu bolsillo.**
+Crea, edita y ejecuta código desde Termux en tu Android. Gratis y de código abierto; tú eliges el modelo de IA.
 
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-22c55e.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](https://www.python.org/)
@@ -14,16 +15,16 @@
 
 </div>
 
-ChronoCode lee tu proyecto, crea, edita y borra archivos, ejecuta comandos y pruebas, y te pide confirmación antes de cada acción que modifique algo. Recuerda lo que le pidas que recuerde. Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas.
+ChronoCode lee tu proyecto, crea, edita y borra archivos, ejecuta comandos y pruebas, y te pide confirmación antes de cada cambio. Corrige solo cuando una prueba falla, recuerda lo que le pidas y puede usar skills propios. Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas.
 
-> **Estado:** probado en Termux (Android) con Groq y Gemini. Los demás proveedores están registrados y se probarán con clave real. Windows, macOS y Linux no están verificados.
+> **Estado:** probado en Termux (Android) con Gemini y Groq. Los demás proveedores están registrados y se probarán con clave real. Windows, macOS y Linux no están verificados.
 
 ## Instalación
 
-**Requisitos:** Python 3 y `git`.
+**Requisitos:** Python 3, `git` y `less`.
 
 ```bash
-pkg install -y python git bc
+pkg install -y python git bc less
 git clone --depth 1 https://github.com/jesusmoralesrodriguez925-spec/chronocode.git
 cd chronocode
 pip install -r requirements.txt
@@ -44,8 +45,8 @@ chronocode
 
 | Proveedor | Variable en `.env` | Estado |
 |---|---|---|
-| Groq | `GROQ_API_KEY` | Probado con herramientas |
 | Gemini | `GEMINI_API_KEY` | Probado con herramientas |
+| Groq | `GROQ_API_KEY` | Probado con herramientas |
 | Anthropic | `ANTHROPIC_API_KEY` | Conversión de herramientas probada; llamada real pendiente de clave |
 | OpenRouter | `OPENROUTER_API_KEY` | Pendiente de prueba con clave |
 | OpenAI | `OPENAI_API_KEY` | Pendiente de prueba con clave |
@@ -56,7 +57,7 @@ chronocode
 | Hugging Face | `HUGGINGFACE_API_KEY` | Pendiente de prueba con clave |
 | Meta AI | `LLAMA_API_KEY` | Pendiente de prueba con clave |
 
-El agente usa los proveedores en el orden de la tabla. Si uno falla, pasa al siguiente y te dice el motivo en una línea: clave no válida, límite de uso, o sin conexión.
+Si un proveedor falla, ChronoCode pasa al siguiente y te dice el motivo en una línea: clave no válida, límite de uso o sin conexión.
 
 ## Comandos
 
@@ -70,6 +71,9 @@ Escribe `/` para ver el menú. Al seguir escribiendo, se filtra. Con Enter ejecu
 | `/file RUTA` | Carga un archivo en el contexto, con colores |
 | `/run CMD` | Ejecuta un comando de terminal (pide confirmación) |
 | `/plan TAREA` | Propone un plan sin ejecutar nada; solo si lo apruebas, lo lleva a cabo |
+| `/mapa` | Genera el mapa del proyecto (clases y funciones de Python, JS, TS y HTML) |
+| `/entorno` | Muestra las versiones de tu sistema y las dependencias del proyecto |
+| `/skills` | Lista tus skills; `/skills nuevo NOMBRE` crea uno |
 | `/remember TEXTO` | Guarda algo en tu memoria a largo plazo |
 | `/memory` | Muestra tu memoria a largo plazo |
 | `/key` | Añade o cambia una API Key |
@@ -89,9 +93,9 @@ Escribe `!` seguido del comando y se ejecuta directamente en tu Termux, sin pasa
 !git status
 ```
 
-La línea se muestra en amarillo como comando de terminal. Los comandos peligrosos (como `rm -rf /`) siguen bloqueados por la lista de seguridad.
+La línea se muestra en amarillo como comando de terminal. Los comandos peligrosos (como `rm -rf /`) siguen bloqueados.
 
-**Limitación:** `!cd` no cambia la carpeta del agente, porque cada comando corre en un proceso aparte. Para trabajar en otra carpeta, sal del agente, entra en esa carpeta y vuelve a abrirlo. Puedes usar `!cd carpeta && ls` para ver su contenido en una sola orden.
+**Limitación:** `!cd` no cambia la carpeta del agente, porque cada comando corre en un proceso aparte. Para trabajar en otra carpeta, sal del agente, entra en ella y vuelve a abrirlo.
 
 ## Herramientas del agente
 
@@ -100,32 +104,56 @@ La línea se muestra en amarillo como comando de terminal. Los comandos peligros
 | `Read` | Lee un archivo completo | No |
 | `Write` | Crea un archivo nuevo desde cero | Sí, muestra el contenido con colores |
 | `Edit` | Cambia solo una parte de un archivo, sin borrar lo demás | Sí, muestra el cambio |
-| `Delete` | Borra un archivo o una carpeta legal dentro de la carpeta de trabajo | Sí, muestra qué va a borrar |
+| `Delete` | Borra un archivo o una carpeta dentro de la carpeta de trabajo | Sí, muestra qué va a borrar |
 | `Bash` | Ejecuta un comando de Termux | Sí, después de la lista de seguridad |
 | `Glob` | Busca archivos por nombre o patrón | No |
 | `Grep` | Busca texto dentro de los archivos, con número de línea | No |
-| `run_tests` | Detecta y ejecuta las pruebas del proyecto | Sí, como cualquier comando |
+| `run_tests` | Revisa la sintaxis, detecta y ejecuta las pruebas del proyecto | Sí, como cualquier comando |
+| `TodoWrite` | Lista de pasos para tareas largas, que se marca al avanzar | No |
+| `Instalar` | Instala un paquete con `pkg` (solo en Termux) | Sí |
+| `Skill` | Carga las instrucciones de un skill cuando la tarea lo pide | No |
+| `CrearSkill` | Crea un skill nuevo (solo texto) | Sí |
+| `BorrarSkill` | Borra un skill de tu carpeta de skills | Sí |
 
-`Delete` no borra la carpeta de trabajo, tu carpeta personal, `.env`, `.git` ni archivos fuera de la carpeta de trabajo. Un archivo borrado se puede recuperar con `/rewind`.
+## Corrección automática
+
+Cuando una prueba o un comando falla, ChronoCode lee el error, corrige el código y vuelve a ejecutar, hasta 3 intentos por petición. Antes de correr las pruebas, muestra los errores de sintaxis que encuentre en el proyecto.
+
+```
+ejecuta las pruebas, y si fallan corrige el código hasta que pasen
+```
+
+## Mapa del proyecto
+
+Con `/mapa`, ChronoCode guarda las clases y funciones de tus archivos (Python, JavaScript, TypeScript y HTML) en `.chronocode_mapa.json`. Antes de cada petición lo regenera, y el agente lo usa primero para responder sobre tu proyecto sin leer todos los archivos.
+
+## Skills
+
+Un skill es una carpeta con un archivo `SKILL.md` que contiene instrucciones en texto: cómo quieres las pruebas, cómo estructuras una página, tu estilo de commits. Se guardan en `~/.chronocode/skills/`.
+
+```
+/skills nuevo mi-estilo
+/skills
+```
+
+El agente ve solo el nombre y la descripción de cada skill, y carga el cuerpo completo cuando la tarea coincide. Los skills son texto: nunca ejecutan código.
 
 ## Memoria a largo plazo
 
-ChronoCode guarda lo que le pidas recordar en un archivo `Chrono.md` en tu carpeta personal. Se lee al empezar cada conversación.
+ChronoCode guarda lo que le pidas recordar en `Chrono.md`, en tu carpeta personal, y lo lee al empezar cada conversación.
 
 ```
 /remember mi lenguaje favorito es Python
 /memory
 ```
 
-Puedes revisar o editar ese archivo con cualquier editor de texto.
-
 ## Seguridad
 
 - **Carpeta de trabajo:** el agente solo escribe y borra dentro de la carpeta desde la que lo abriste.
 - **Archivos sensibles:** no escribe ni borra `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
-- **Lista de comandos peligrosos:** bloquea comandos destructivos o de sistema, como `rm -rf /`, `mkfs`, `dd` sobre discos, `shutdown`, `sudo` y descargas que se ejecutan directamente con `curl | sh`.
-- **Peticiones no permitidas:** el agente las rechaza antes de llamar al modelo (malware, robo de cuentas o contraseñas, ataques a sistemas de terceros, fraude).
-- **Confirmación:** ningún archivo se escribe ni se borra, y ningún comando del modelo se ejecuta, sin tu respuesta `s`. Los comandos que escribes tú con `!` se ejecutan directamente.
+- **Lista de comandos peligrosos:** bloquea comandos destructivos o de sistema, como `rm -rf /`, `mkfs`, `dd` sobre discos, `shutdown`, `sudo` y `curl | sh`.
+- **Peticiones no permitidas:** el agente las rechaza antes de llamar al modelo (malware, robo de cuentas o contraseñas, ataques a terceros, fraude).
+- **Confirmación:** ningún archivo se escribe ni se borra, y ningún comando del modelo se ejecuta, sin tu `s`.
 - **Claves:** `.env` se crea con permisos solo para tu usuario, y las claves no se muestran en pantalla.
 
 Estas capas reducen el riesgo, pero no sustituyen tu criterio: lee cada cambio y cada comando antes de aceptarlo.
@@ -139,14 +167,16 @@ Estas capas reducen el riesgo, pero no sustituyen tu criterio: lee cada cambio y
 ## Límites conocidos
 
 - **Límites de uso de los proveedores:** los planes gratuitos tienen límites por minuto o por día. El agente lo indica y pasa al siguiente proveedor.
-- **Archivos grandes:** `Read` envía al modelo los primeros 8 000 caracteres, y el agente lo indica.
-- **Conexiones lentas:** las peticiones con varias herramientas pueden tardar con una red inestable.
-- **Cambio de carpeta:** `!cd` no cambia la carpeta del agente (ver la sección de `!`).
+- **Archivos grandes:** `Read` envía al modelo los primeros 8 000 caracteres.
+- **Conexiones lentas:** las peticiones con varias herramientas pueden tardar.
+- **Cambio de carpeta:** `!cd` no cambia la carpeta del agente.
+- **Mapa:** hoy entiende Python, JavaScript, TypeScript y HTML.
 
-## Pendiente
+## Próximamente
 
-- Probar los proveedores que aún no tienen clave.
-- Verificar Windows, macOS y Linux.
+- Conectores (MCP).
+- Integración con `termux-api`.
+- Mapa para más lenguajes.
 
 ## Versión anterior
 
@@ -160,14 +190,14 @@ git checkout respaldo-v1-completa
 
 ```
 chronocode/
-├── assets/
-│   └── chronocode.png     # logo del README
-├── chronocode.py          # agente (versión principal)
-├── install.sh             # crea el comando `chronocode`
-├── requirements.txt       # dependencias
-├── .env.example           # plantilla de claves, sin valores reales
-├── .github/workflows/     # comprobación de sintaxis en cada cambio
-├── .gitignore
+├── assets/chronocode.png    # logo
+├── chronocode.py            # agente (versión 2.0)
+├── install.sh               # crea el comando `chronocode`
+├── requirements.txt         # dependencias
+├── .env.example             # plantilla de claves, sin valores reales
+├── tests/                   # pruebas automáticas
+├── .github/workflows/       # comprobación de sintaxis en cada cambio
+├── PENDIENTES.md            # trabajos aparte
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── SECURITY.md
