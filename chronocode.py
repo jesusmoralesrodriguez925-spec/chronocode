@@ -473,6 +473,79 @@ def analisis_estatico(raiz="."):
 
 
 TODO_ARCHIVO = Path(".chronocode_todo.json")
+SKILLS_DIR = Path.home() / ".chronocode" / "skills"
+MAX_SKILL = 6000   # caracteres máximos que se cargan de un skill
+
+
+def _leer_skill_meta(carpeta):
+    """Nombre y descripción de un skill (primeras líneas de SKILL.md)."""
+    archivo = carpeta / "SKILL.md"
+    try:
+        texto = archivo.read_text(encoding="utf-8", errors="replace")[:2000]
+    except OSError:
+        return None
+    nombre, descripcion = carpeta.name, ""
+    for linea in texto.splitlines():
+        if linea.lower().startswith("name:"):
+            nombre = linea.split(":", 1)[1].strip() or nombre
+        elif linea.lower().startswith("description:"):
+            descripcion = linea.split(":", 1)[1].strip()
+    return {"nombre": nombre, "descripcion": descripcion, "carpeta": carpeta}
+
+
+def listar_skills():
+    if not SKILLS_DIR.is_dir():
+        return []
+    return [m for m in (_leer_skill_meta(c) for c in sorted(SKILLS_DIR.iterdir()) if c.is_dir()) if m]
+
+
+def skills_para_prompt():
+    """Solo nombres y descripciones: el cuerpo se carga cuando el agente lo pide."""
+    skills = listar_skills()
+    if not skills:
+        return ""
+    lineas = [f"- {m['nombre']}: {m['descripcion'] or '(sin descripción)'}" for m in skills]
+    return ("\n\nSkills disponibles (instrucciones que puedes cargar con la herramienta Skill "
+            "cuando la tarea coincida):\n" + "\n".join(lineas))
+
+
+def Skill(nombre):
+    """Carga el cuerpo de un skill (máximo MAX_SKILL caracteres). Solo texto, nunca ejecuta nada."""
+    carpeta = SKILLS_DIR / str(nombre)
+    if not carpeta.is_dir() or carpeta.resolve().parent != SKILLS_DIR.resolve():
+        return f"ERROR: no existe el skill '{nombre}'."
+    try:
+        texto = (carpeta / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return f"ERROR: el skill '{nombre}' no tiene SKILL.md."
+    return texto[:MAX_SKILL]
+
+
+def BorrarSkill(nombre):
+    """Borra un skill de la carpeta de skills (pide confirmación). No toca nada fuera de ella."""
+    import shutil as _sh
+    carpeta = SKILLS_DIR / str(nombre)
+    if not carpeta.is_dir() or carpeta.resolve().parent != SKILLS_DIR.resolve():
+        return f"ERROR: no existe el skill '{nombre}'."
+    console.print(Panel(f"Vas a borrar el skill: {nombre}", title="Borrar skill", border_style="red", expand=False))
+    if not confirmar(f"¿Borrar el skill {nombre}?"):
+        return "CANCELADO por el usuario."
+    _sh.rmtree(carpeta)
+    return f"OK: skill {nombre} borrado."
+
+
+def CrearSkill(nombre, descripcion, contenido):
+    """Crea un skill nuevo (pide confirmación). Solo texto."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9\-]{1,40}", str(nombre)):
+        return "BLOQUEADO: el nombre solo puede tener minúsculas, números y guiones (2 a 41 caracteres)."
+    carpeta = SKILLS_DIR / nombre
+    texto = f"---\nname: {nombre}\ndescription: {descripcion}\n---\n\n{contenido}\n"
+    console.print(Panel(texto[:1500], title=f"Crear skill: {nombre}", border_style="yellow"))
+    if not confirmar(f"¿Crear el skill {nombre}?"):
+        return "CANCELADO por el usuario."
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "SKILL.md").write_text(texto, encoding="utf-8")
+    return f"OK: skill {nombre} creado en {carpeta}."
 
 
 def TodoWrite(tareas):
@@ -649,6 +722,9 @@ ESQUEMAS = [
 
 
 HERRAMIENTAS["TodoWrite"] = TodoWrite
+HERRAMIENTAS["Skill"] = Skill
+HERRAMIENTAS["BorrarSkill"] = BorrarSkill
+HERRAMIENTAS["CrearSkill"] = CrearSkill
 HERRAMIENTAS["Instalar"] = Instalar
 ESQUEMAS.append(_esquema("TodoWrite",
     "Lista de tareas de una petición grande. Úsala para planear pasos y marcarlos al avanzar (estado: pendiente, en curso o hecha).",
@@ -656,6 +732,16 @@ ESQUEMAS.append(_esquema("TodoWrite",
         "texto": {"type": "string"},
         "estado": {"type": "string", "enum": ["pendiente", "en curso", "hecha"]}}}}},
     ["tareas"]))
+ESQUEMAS.append(_esquema("Skill",
+    "Carga las instrucciones completas de un skill de la lista de skills cuando la tarea coincida.",
+    {"nombre": {"type": "string"}}, ["nombre"]))
+ESQUEMAS.append(_esquema("BorrarSkill",
+    "Borra un skill de la lista (pide confirmación). Úsala solo si el usuario lo pide.",
+    {"nombre": {"type": "string"}}, ["nombre"]))
+ESQUEMAS.append(_esquema("CrearSkill",
+    "Crea un skill nuevo con instrucciones en texto (pide confirmación). Nunca incluyas código para ejecutar.",
+    {"nombre": {"type": "string"}, "descripcion": {"type": "string"}, "contenido": {"type": "string"}},
+    ["nombre", "descripcion", "contenido"]))
 ESQUEMAS.append(_esquema("Instalar",
     "Instala un paquete en Termux con pkg (pide confirmación). Úsala cuando falte una herramienta.",
     {"paquete": {"type": "string"}}, ["paquete"]))
@@ -757,7 +843,7 @@ def responder(historial):
     while recientes and recientes[0]["role"] != "user":
         recientes = recientes[1:]
     regenerar_mapa_si_cambio()
-    mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt()}] + recientes
+    mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt() + skills_para_prompt()}] + recientes
     hechos = []
     correcciones = 0
     for _ in range(MAX_PASOS):
@@ -814,6 +900,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
+    ("/skills", "Lista tus skills (o /skills nuevo NOMBRE para crear uno)"),
     ("/entorno", "Muestra las versiones de tu sistema y del proyecto"),
     ("/mapa", "Genera el mapa de tu proyecto Python (clases y funciones)"),
     ("/remember", "Guarda algo en tu memoria a largo plazo (Chrono.md)"),
@@ -995,6 +1082,26 @@ def manejar_comando(linea, historial):
             print(req.read_text(encoding="utf-8").strip())
         else:
             print("Este proyecto no tiene requirements.txt.")
+        return True
+    if cmd == "/skills":
+        if arg.startswith("nuevo "):
+            nombre = arg.split(maxsplit=1)[1].strip()
+            modelo = (f"---\nname: {nombre}\ndescription: Describe aquí cuándo usar este skill.\n---\n\n"
+                      "# Instrucciones\n\nEscribe aquí los pasos o reglas que el agente debe seguir.\n")
+            carpeta = SKILLS_DIR / nombre
+            if carpeta.exists():
+                print(f"Ya existe el skill {nombre}.")
+            else:
+                carpeta.mkdir(parents=True)
+                (carpeta / "SKILL.md").write_text(modelo, encoding="utf-8")
+                print(f"Skill creado: {carpeta / 'SKILL.md'}. Edítalo con cualquier editor de texto.")
+            return True
+        skills = listar_skills()
+        if not skills:
+            print(f"No tienes skills. Crea uno con /skills nuevo NOMBRE (se guardan en {SKILLS_DIR}).")
+        else:
+            for m in skills:
+                print(f"  {m['nombre']:<20} {m['descripcion'] or '(sin descripción)'}")
         return True
     if cmd == "/rewind":
         print(rewind())
