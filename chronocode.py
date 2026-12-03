@@ -154,6 +154,8 @@ TEMAS_NO_PERMITIDOS = (
 
 REGLAS = (
     "Eres ChronoCode, un asistente de programación. Responde en español. "
+    "Para tareas de varios pasos usa TodoWrite y márcalas al avanzar. "
+    "Si falta una herramienta en Termux, usa Instalar con el nombre del paquete. "
     "Si el mensaje incluye un mapa del proyecto, úsalo primero para responder sobre archivos, "
     "clases y funciones. No uses Glob ni Read para inventariar el proyecto; "
     "usa Read solo para ver el contenido de un archivo concreto que necesites editar. "
@@ -302,26 +304,77 @@ MAPA_ARCHIVO = Path(".chronocode_mapa.json")
 EXCLUIR_DIRS = {".git", "node_modules", "__pycache__", ".chronocode_backups", "venv", ".venv"}
 
 
+RE_JS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|class\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>)")
+EXTENSIONES_MAPA = {".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".htm"}
+MAX_ARCHIVOS_MAPA = 2000
+
+
+def _simbolos_js(texto):
+    out = []
+    for n, linea in enumerate(texto.splitlines(), 1):
+        m = RE_JS.match(linea)
+        if m:
+            nombre = next(g for g in m.groups() if g)
+            tipo = "class" if re.search(r"\bclass\s+\w+", linea) else "function"
+            out.append(f"{tipo} {nombre} (línea {n})")
+    return out
+
+
+def _simbolos_html(texto):
+    out = []
+    titulo = re.search(r"<title>(.*?)</title>", texto, re.S | re.I)
+    if titulo:
+        out.append(f"title: {titulo.group(1).strip()[:60]}")
+    for mid in re.findall(r'id="([^"]+)"', texto)[:10]:
+        out.append(f"id #{mid}")
+    return out
+
+
 def generar_mapa(raiz="."):
-    """Mapa de los archivos Python del proyecto: clases y funciones con su línea."""
+    """Mapa del proyecto: Python (clases y funciones con ast), JS/TS (funciones y clases) y HTML (título e ids)."""
     mapa = {}
-    for archivo in sorted(Path(raiz).rglob("*.py")):
+    contador = 0
+    for archivo in sorted(Path(raiz).rglob("*")):
+        if not archivo.is_file() or archivo.suffix.lower() not in EXTENSIONES_MAPA:
+            continue
         if any(parte in EXCLUIR_DIRS for parte in archivo.parts):
             continue
+        contador += 1
+        if contador > MAX_ARCHIVOS_MAPA:
+            break
         try:
-            arbol = _ast.parse(archivo.read_text(encoding="utf-8", errors="replace"))
-        except (SyntaxError, OSError):
+            texto = archivo.read_text(encoding="utf-8", errors="replace")
+        except OSError:
             mapa[str(archivo)] = {"error": "no se pudo leer"}
             continue
-        simbolos = []
-        for nodo in arbol.body:
-            if isinstance(nodo, _ast.ClassDef):
-                simbolos.append(f"class {nodo.name} (línea {nodo.lineno})")
-            elif isinstance(nodo, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
-                simbolos.append(f"def {nodo.name} (línea {nodo.lineno})")
+        ext = archivo.suffix.lower()
+        if ext == ".py":
+            try:
+                arbol = _ast.parse(texto)
+            except SyntaxError:
+                mapa[str(archivo)] = {"error": "error de sintaxis"}
+                continue
+            simbolos = []
+            for nodo in arbol.body:
+                if isinstance(nodo, _ast.ClassDef):
+                    simbolos.append(f"class {nodo.name} (línea {nodo.lineno})")
+                elif isinstance(nodo, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+                    simbolos.append(f"def {nodo.name} (línea {nodo.lineno})")
+        elif ext in (".html", ".htm"):
+            simbolos = _simbolos_html(texto)
+        else:
+            simbolos = _simbolos_js(texto)
         mapa[str(archivo)] = simbolos
     MAPA_ARCHIVO.write_text(json.dumps(mapa, ensure_ascii=False, indent=2), encoding="utf-8")
     return mapa
+
+
+def regenerar_mapa_si_cambio():
+    """Rehace el mapa en cada petición, así siempre refleja los cambios recientes."""
+    try:
+        generar_mapa(".")
+    except OSError:
+        pass
 
 
 def mapa_para_prompt():
@@ -417,6 +470,45 @@ def analisis_estatico(raiz="."):
         except SyntaxError as e:
             problemas.append(f"{archivo}:{e.lineno}: error de sintaxis: {e.msg}")
     return problemas
+
+
+TODO_ARCHIVO = Path(".chronocode_todo.json")
+
+
+def TodoWrite(tareas):
+    """Guarda y muestra la lista de tareas de la petición (pendiente, en curso o hecha)."""
+    if isinstance(tareas, str):
+        try:
+            tareas = json.loads(tareas)
+        except json.JSONDecodeError:
+            return "ERROR: la lista de tareas no es JSON válido."
+    limpias = []
+    for t in tareas or []:
+        if isinstance(t, dict):
+            texto = str(t.get("texto", "")).strip()
+            estado = str(t.get("estado", "pendiente"))
+        else:
+            texto = str(t).strip()
+            estado = "pendiente"
+        if texto:
+            limpias.append({"texto": texto,
+                            "estado": estado if estado in ("pendiente", "en curso", "hecha") else "pendiente"})
+    TODO_ARCHIVO.write_text(json.dumps(limpias, ensure_ascii=False, indent=2), encoding="utf-8")
+    simbolos = {"hecha": "[x]", "en curso": "[~]", "pendiente": "[ ]"}
+    lineas = [f"{simbolos[t['estado']]} {t['texto']}" for t in limpias]
+    console.print(Panel("\n".join(lineas) or "(vacía)", title="Lista de tareas", border_style="cyan", expand=False))
+    hechas = sum(1 for t in limpias if t["estado"] == "hecha")
+    return f"OK: lista actualizada ({hechas}/{len(limpias)} hechas)."
+
+
+def Instalar(paquete):
+    """Instala un paquete con pkg (solo en Termux) y pide confirmación."""
+    import shutil as _sh
+    if not re.fullmatch(r"[a-z0-9][a-z0-9+.\-]{0,50}", str(paquete)):
+        return "BLOQUEADO: nombre de paquete no válido."
+    if not (os.environ.get("PREFIX", "").startswith("/data/data/com.termux") and _sh.which("pkg")):
+        return "ERROR: Instalar solo funciona en Termux (no encuentro pkg)."
+    return run_command(f"pkg install -y {paquete}")
 
 
 def run_tests():
@@ -556,6 +648,19 @@ ESQUEMAS = [
 ]
 
 
+HERRAMIENTAS["TodoWrite"] = TodoWrite
+HERRAMIENTAS["Instalar"] = Instalar
+ESQUEMAS.append(_esquema("TodoWrite",
+    "Lista de tareas de una petición grande. Úsala para planear pasos y marcarlos al avanzar (estado: pendiente, en curso o hecha).",
+    {"tareas": {"type": "array", "items": {"type": "object", "properties": {
+        "texto": {"type": "string"},
+        "estado": {"type": "string", "enum": ["pendiente", "en curso", "hecha"]}}}}},
+    ["tareas"]))
+ESQUEMAS.append(_esquema("Instalar",
+    "Instala un paquete en Termux con pkg (pide confirmación). Úsala cuando falte una herramienta.",
+    {"paquete": {"type": "string"}}, ["paquete"]))
+
+
 def ejecutar(nombre, args):
     if nombre not in HERRAMIENTAS:
         return f"ERROR: herramienta desconocida '{nombre}'."
@@ -651,6 +756,7 @@ def responder(historial):
     recientes = historial[-MAX_MENSAJES_ENVIO:]
     while recientes and recientes[0]["role"] != "user":
         recientes = recientes[1:]
+    regenerar_mapa_si_cambio()
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt()}] + recientes
     hechos = []
     correcciones = 0
@@ -873,7 +979,7 @@ def manejar_comando(linea, historial):
     if cmd == "/mapa":
         mapa = generar_mapa(".")
         total = sum(len(v) for v in mapa.values() if isinstance(v, list))
-        print(f"Mapa generado: {len(mapa)} archivos Python, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
+        print(f"Mapa generado: {len(mapa)} archivos, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
         return True
     if cmd == "/entorno":
         import platform, sys as _sys
