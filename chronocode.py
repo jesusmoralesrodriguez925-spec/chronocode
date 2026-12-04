@@ -155,6 +155,8 @@ TEMAS_NO_PERMITIDOS = (
 
 REGLAS = (
     "Eres ChronoCode, un asistente de programación. Responde en español. "
+    "Nunca digas que algo se ejecutó o funcionó si la herramienta no devolvió su salida real; "
+    "si una herramienta da error, dilo tal cual. No repitas una herramienta con los mismos datos. "
     "Si creas una página web, un juego o una app web, al terminar pregunta si quiere verla y, "
     "si dice que sí, usa la herramienta Servir. "
     "Para tareas de varios pasos usa TodoWrite y márcalas al avanzar. "
@@ -414,15 +416,18 @@ def write_file(path, content):
     ok, motivo = ruta_permitida(path)
     if not ok:
         return f"BLOQUEADO: {motivo}."
-    console.print(Panel(Syntax(content[:1500], lenguaje_de(path), theme="monokai", line_numbers=True),
+    console.print(Panel(Syntax(content, lenguaje_de(path), theme="monokai", line_numbers=True),
                         title=f"Escribir: {path}", title_align="left", border_style="yellow"))
     if not confirmar(f"¿Guardar {path}?"):
         return "CANCELADO por el usuario."
+        v = _verificar_py(path)
+        if v:
+            console.print(Text(("  ✓ " if "OK" in v else "  ✗ ") + v.strip(), style=("green" if "OK" in v else "red")))
     try:
         respaldar(path)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(content, encoding="utf-8")
-        return f"OK: {path} guardado."
+        return f"OK: {path} guardado." + _verificar_py(path)
     except OSError as e:
         return f"ERROR: {e}"
 
@@ -444,10 +449,40 @@ def edit_file(path, old_string, new_string):
         return "CANCELADO por el usuario."
     respaldar(path)
     Path(path).write_text(texto.replace(old_string, new_string, 1), encoding="utf-8")
-    return f"OK: cambio aplicado en {path}."
+    return f"OK: cambio aplicado en {path}." + _verificar_py(path)
+
+
+INTERACTIVOS = re.compile(r"\s*(python3?|node|bash|sh|zsh|ipython|nano|vim|vi|less|more|top|htop|ssh|mysql)\s*")
+
+
+def es_interactivo(cmd):
+    """Un intérprete o editor sin argumentos se quedaría esperando la terminal: se bloquea."""
+    return bool(INTERACTIVOS.fullmatch(cmd))
+
+
+def _verificar_py(path):
+    """Tras escribir un .py, comprueba su sintaxis (avisos incluidos) y lo dice al modelo."""
+    if not str(path).endswith(".py"):
+        return ""
+    r = subprocess.run(["python3", "-W", "error", "-m", "py_compile", str(path)],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if r.returncode == 0:
+        return " Verificación de sintaxis: OK."
+    lineas = (r.stderr or "error").strip().splitlines() or ["error"]
+    return " Verificación de sintaxis: FALLA. Corrige y vuelve a guardar. " + lineas[-1][:300]
+
+
+def _ejecutar_seguro(cmd):
+    """Ejecuta un comando del usuario; Ctrl+C lo cancela sin cerrar el agente."""
+    try:
+        return ejecutar_directo(cmd)
+    except KeyboardInterrupt:
+        return "CANCELADO: comando interrumpido con Ctrl+C."
 
 
 def run_command(cmd):
+    if es_interactivo(cmd):
+        return 'BLOQUEADO: comando interactivo. Usa un archivo, por ejemplo: python3 archivo.py'
     motivo = es_prohibido(cmd)
     if motivo:
         return f"BLOQUEADO: {motivo}"
@@ -455,7 +490,7 @@ def run_command(cmd):
     if not confirmar("¿Ejecutar este comando?"):
         return "CANCELADO por el usuario."
     try:
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
         salida = (r.stdout + r.stderr).strip() or "(sin salida)"
         return f"{salida[-MAX_SALIDA:]}\n[exit {r.returncode}]"
     except subprocess.TimeoutExpired:
@@ -711,12 +746,14 @@ def Grep(pattern, path="."):
 
 
 def ejecutar_directo(cmd):
+    if es_interactivo(cmd):
+        return 'BLOQUEADO: comando interactivo. Usa un archivo, por ejemplo: python3 archivo.py'
     """Comando escrito por el usuario con !: sin modelo y sin pedir confirmación, pero con denylist."""
     motivo = es_prohibido(cmd)
     if motivo:
         return f"BLOQUEADO: {motivo}"
     try:
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+        r = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            timeout=120, cwd=os.getcwd())
     except subprocess.TimeoutExpired:
         return "ERROR: el comando tardó demasiado."
@@ -917,6 +954,7 @@ def responder(historial):
     regenerar_mapa_si_cambio()
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt() + skills_para_prompt()}] + recientes
     hechos = []
+    vistos = set()
     correcciones = 0
     for _ in range(MAX_PASOS):
         msg = None
@@ -945,9 +983,26 @@ def responder(historial):
                 args = None
             nombre = llamada["function"]["name"]
             print(f"  → {nombre}")
-            resultado = "ERROR: argumentos inválidos." if args is None else ejecutar(nombre, args)
+            firma = nombre + json.dumps(args, sort_keys=True, ensure_ascii=False) if args is not None else nombre
+            if firma in vistos:
+                resultado = "Ya hiciste esta misma acción en esta petición. No la repitas: responde con lo que ya obtuviste."
+            elif args is None:
+                resultado = "ERROR: argumentos inválidos."
+            else:
+                vistos.add(firma)
+                resultado = ejecutar(nombre, args)
             if resultado.startswith(("BLOQUEADO", "CANCELADO")):
                 console.print(Text(f"⛔ {nombre}: {resultado}", style="yellow"))
+            if nombre in ("Write", "Edit") and "Verificación de sintaxis:" in resultado:
+                ok = "Verificación de sintaxis: OK" in resultado
+                console.print(Text(("  ✓ " if ok else "  ✗ ") + "Verificación de sintaxis: " + ("OK" if ok else "FALLA"),
+                                   style=("green" if ok else "red")))
+                if not ok:
+                    correcciones += 1
+                    if correcciones > MAX_CORRECCIONES:
+                        resultado += "\n[Límite de correcciones alcanzado: el archivo sigue con errores.]"
+                    else:
+                        resultado += "\n[Hay un error de sintaxis. Corrígelo con Edit y verifica otra vez.]"
             hechos.append(f"- {nombre}: {resultado.splitlines()[0][:150] if resultado else ''}")
             if nombre in ("run_tests", "Bash") and (resultado.startswith("ERROR") or "[exit " in resultado and "[exit 0]" not in resultado):
                 correcciones += 1
@@ -1363,7 +1418,7 @@ def main():
             cmd = linea[1:].strip()
             if cmd:
                 console.print(Text(f"$ {cmd}", style="dim"))
-                console.print(Text(ejecutar_directo(cmd)))
+                console.print(Text(_ejecutar_seguro(cmd)))
             continue
         if linea.startswith("/"):
             if not manejar_comando(linea, historial):
