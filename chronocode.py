@@ -1207,9 +1207,24 @@ def mcp_add(nombre, comando):
     if error and "No hay servidores" not in error:
         return error
     servidores = servidores or {}
-    servidores[nombre] = {"comando": comando.strip(), "habilitado": True}
+    if comando.strip().startswith(("http://", "https://")):
+        servidores[nombre] = {"url": comando.strip(), "habilitado": True, "headers": {}}
+    else:
+        servidores[nombre] = {"comando": comando.strip(), "habilitado": True}
     _guardar_servidores(servidores)
     return "Servidor " + nombre + " guardado. Inícialo con /mcp iniciar " + nombre + "."
+
+
+def mcp_token(nombre):
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores or nombre not in servidores or "url" not in servidores[nombre]:
+        return "Ese servidor no es remoto. Añádelo con /mcp add NOMBRE https://..."
+    valor = getpass.getpass("Pega tu token de " + nombre + " (no se muestra): ").strip()
+    if len(valor) < 8:
+        return "El token parece demasiado corto."
+    servidores[nombre]["headers"] = {"Authorization": "Bearer " + valor}
+    _guardar_servidores(servidores)
+    return "Token guardado para " + nombre + " (****" + valor[-4:] + ")."
 
 
 def mcp_del(nombre):
@@ -1321,6 +1336,72 @@ class ClienteMCP:
             pass
 
 
+class ClienteMCPHttp:
+    """Cliente MCP remoto por HTTP. Usa las cabeceras guardadas (por ejemplo, el token)."""
+
+    def __init__(self, nombre, cfg):
+        self.nombre = nombre
+        self.url = cfg["url"]
+        self.cabeceras = dict(cfg.get("headers") or {})
+        self._id = 0
+        self._sesion = None
+
+    def _post(self, mensaje):
+        cab = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        cab.update(self.cabeceras)
+        if self._sesion:
+            cab["Mcp-Session-Id"] = self._sesion
+        r = requests.post(self.url, headers=cab, json=mensaje, timeout=20)
+        if r.status_code in (401, 403):
+            raise RuntimeError("acceso denegado: revisa el token con /mcp token " + self.nombre)
+        if r.status_code >= 400:
+            raise RuntimeError("HTTP " + str(r.status_code) + ": " + r.text[:150])
+        if "Mcp-Session-Id" in r.headers:
+            self._sesion = r.headers["Mcp-Session-Id"]
+        return r
+
+    def _rpc(self, metodo, params=None):
+        self._id += 1
+        mensaje = {"jsonrpc": "2.0", "id": self._id, "method": metodo}
+        if params is not None:
+            mensaje["params"] = params
+        r = self._post(mensaje)
+        if "text/event-stream" in r.headers.get("Content-Type", ""):
+            datos = None
+            for linea in r.text.splitlines():
+                if linea.startswith("data:"):
+                    try:
+                        m = json.loads(linea[5:].strip())
+                    except json.JSONDecodeError:
+                        continue
+                    if m.get("id") == self._id:
+                        datos = m
+            if datos is None:
+                raise RuntimeError("el servidor no envió la respuesta")
+        else:
+            try:
+                datos = r.json()
+            except ValueError:
+                raise RuntimeError("respuesta no válida del servidor")
+        if "error" in datos:
+            raise RuntimeError(str(datos["error"])[:200])
+        return datos.get("result", {})
+
+    def iniciar(self):
+        self._rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                 "clientInfo": {"name": "chronocode", "version": "2.0"}})
+        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        return self._rpc("tools/list").get("tools", [])
+
+    def llamar(self, herramienta, argumentos):
+        r = self._rpc("tools/call", {"name": herramienta, "arguments": argumentos})
+        partes = [c.get("text", "") for c in r.get("content", []) if isinstance(c, dict)]
+        return "\n".join(partes) or json.dumps(r)[:1000]
+
+    def cerrar(self):
+        self._sesion = None
+
+
 def mcp_arrancar(nombre):
     servidores, error = leer_servidores_mcp()
     if error:
@@ -1332,13 +1413,13 @@ def mcp_arrancar(nombre):
         return nombre + " está deshabilitado en mcp.json (pon \"habilitado\": true para usarlo)."
     if nombre in MCP_SESIONES:
         return nombre + " ya está en marcha."
-    comando = cfg.get("comando", "")
+    comando = cfg.get("comando") or cfg.get("url", "")
     console.print(Panel("Se va a iniciar el servidor MCP:\n" + comando,
                         title="Servidor MCP", border_style="yellow", expand=False))
     if not confirmar("¿Iniciar " + nombre + "?"):
         return "CANCELADO por el usuario."
     try:
-        cliente = ClienteMCP(nombre, comando)
+        cliente = ClienteMCPHttp(nombre, cfg) if cfg.get("url") else ClienteMCP(nombre, comando)
         herramientas = cliente.iniciar()
     except (OSError, RuntimeError, ValueError) as e:
         return "No se pudo iniciar " + nombre + ": " + str(e)[:200]
@@ -1619,6 +1700,9 @@ def manejar_comando(linea, historial):
         if sub and sub[0] == "add":
             resto = sub[1].split(maxsplit=1) if len(sub) == 2 else []
             print(mcp_add(resto[0], resto[1]) if len(resto) == 2 else "Uso: /mcp add NOMBRE COMANDO")
+            return True
+        if sub and sub[0] == "token" and len(sub) == 2:
+            print(mcp_token(sub[1].strip()))
             return True
         if sub and sub[0] == "del" and len(sub) == 2:
             print(mcp_del(sub[1].strip()))
