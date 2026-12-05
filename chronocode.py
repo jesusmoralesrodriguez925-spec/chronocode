@@ -1044,6 +1044,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
+    ("/mcp", "Lista los servidores MCP configurados (solo lectura)"),
     ("/servir", "Abre tu carpeta en localhost para verla en el navegador"),
     ("/parar", "Detiene el servidor local"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE para crear uno)"),
@@ -1179,6 +1180,38 @@ def cambiar_carpeta(destino):
     except OSError as e:
         return "No se pudo cambiar de carpeta: " + str(e)
     return "Carpeta de trabajo: " + str(p)
+
+
+MCP_ARCHIVO = Path.home() / "mcp.json"
+
+
+def leer_servidores_mcp():
+    """Lee los servidores MCP configurados. Solo lee el archivo; no arranca nada."""
+    if not MCP_ARCHIVO.exists():
+        return None, "No hay servidores configurados. Crea " + str(MCP_ARCHIVO) + " con tus servidores."
+    try:
+        datos = json.loads(MCP_ARCHIVO.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        return None, "El archivo mcp.json no es válido: " + str(e)
+    servidores = datos.get("servidores", {}) if isinstance(datos, dict) else {}
+    if not isinstance(servidores, dict):
+        return None, "En mcp.json, 'servidores' debe ser un objeto."
+    return servidores, None
+
+
+def mcp_listar():
+    servidores, error = leer_servidores_mcp()
+    if error:
+        return error
+    if not servidores:
+        return "No hay servidores MCP en mcp.json."
+    lineas = ["Servidores MCP (solo lectura, ninguno se ha iniciado):"]
+    for nombre, cfg in servidores.items():
+        comando = cfg.get("comando", "(sin comando)") if isinstance(cfg, dict) else "(configuración inválida)"
+        habilitado = cfg.get("habilitado", False) if isinstance(cfg, dict) else False
+        estado = "habilitado" if habilitado else "deshabilitado"
+        lineas.append("  " + nombre.ljust(16) + " " + estado.ljust(13) + " " + str(comando))
+    return "\n".join(lineas)
 
 
 def manejar_comando(linea, historial):
@@ -1338,6 +1371,9 @@ def manejar_comando(linea, historial):
         return True
     if cmd == "/parar":
         print(parar_servidor())
+        return True
+    if cmd == "/mcp":
+        print(mcp_listar())
         return True
     if cmd == "/rewind":
         print(rewind())
