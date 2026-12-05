@@ -1227,6 +1227,57 @@ def mcp_token(nombre):
     return "Token guardado para " + nombre + " (****" + valor[-4:] + ")."
 
 
+GITHUB_CLIENT_ID = "Ov23lifhupwHeBPBvAK7"
+
+
+def mcp_login(nombre):
+    """Inicio de sesión con device flow: muestra un código, esperas que lo apruebes y se guarda el token."""
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores or nombre not in servidores or "url" not in servidores[nombre]:
+        return "Ese servidor no es remoto. Añádelo con /mcp add NOMBRE https://..."
+    cfg = servidores[nombre]
+    client_id = cfg.get("client_id") or (GITHUB_CLIENT_ID if nombre == "github" else "")
+    if not client_id:
+        return "Falta el client_id de la app OAuth para " + nombre + "."
+    try:
+        r = requests.post("https://github.com/login/device/code", headers={"Accept": "application/json"},
+                          data={"client_id": client_id, "scope": "repo read:org"}, timeout=20)
+        d = r.json()
+    except (requests.RequestException, ValueError) as e:
+        return "No se pudo iniciar el inicio de sesión: " + str(e)[:150]
+    if "device_code" not in d:
+        return "GitHub rechazó el inicio de sesión: " + str(d.get("error_description") or d)[:200]
+    console.print(Panel("1. Abre este enlace en tu navegador: " + d["verification_uri"] + "\n"
+                        "2. Escribe este código: " + d["user_code"] + "\n\n"
+                        "El agente espera tu aprobación (Ctrl+C para cancelar).",
+                        title="Iniciar sesión en GitHub", border_style="cyan", expand=False))
+    intervalo = int(d.get("interval", 5))
+    limite = time.monotonic() + int(d.get("expires_in", 900))
+    try:
+        while time.monotonic() < limite:
+            time.sleep(intervalo)
+            try:
+                t = requests.post("https://github.com/login/oauth/access_token",
+                                  headers={"Accept": "application/json"},
+                                  data={"client_id": client_id, "device_code": d["device_code"],
+                                        "grant_type": "urn:ietf:params:oauth:grant-type:device_code"},
+                                  timeout=20).json()
+            except (requests.RequestException, ValueError):
+                continue
+            if "access_token" in t:
+                servidores[nombre]["headers"] = {"Authorization": "Bearer " + t["access_token"]}
+                _guardar_servidores(servidores)
+                return "Sesión iniciada en " + nombre + ". Ahora usa /mcp iniciar " + nombre + "."
+            err = t.get("error")
+            if err == "slow_down":
+                intervalo += 5
+            elif err in ("access_denied", "expired_token"):
+                return "Inicio de sesión cancelado o caducado."
+    except KeyboardInterrupt:
+        return "Inicio de sesión cancelado."
+    return "Se acabó el tiempo para aprobar el código."
+
+
 def mcp_del(nombre):
     servidores, error = leer_servidores_mcp()
     if error or not servidores or nombre not in servidores:
@@ -1700,6 +1751,9 @@ def manejar_comando(linea, historial):
         if sub and sub[0] == "add":
             resto = sub[1].split(maxsplit=1) if len(sub) == 2 else []
             print(mcp_add(resto[0], resto[1]) if len(resto) == 2 else "Uso: /mcp add NOMBRE COMANDO")
+            return True
+        if sub and sub[0] == "login" and len(sub) == 2:
+            print(mcp_login(sub[1].strip()))
             return True
         if sub and sub[0] == "token" and len(sub) == 2:
             print(mcp_token(sub[1].strip()))
