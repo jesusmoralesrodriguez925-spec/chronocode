@@ -4,3 +4,4 @@ __pycache__/
 .chronocode_backups/
 tui.py
 *.bak
+.chronocode_mapa.json
