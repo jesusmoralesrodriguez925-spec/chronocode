@@ -89,5 +89,49 @@ class TestMemoria(unittest.TestCase):
         self.assertIn("prefiero respuestas cortas", c.memoria_para_prompt())
 
 
+class TestNuevasFunciones(unittest.TestCase):
+    def setUp(self):
+        self.anterior = os.getcwd()
+        self.tmp = tempfile.TemporaryDirectory()
+        os.chdir(self.tmp.name)
+
+    def tearDown(self):
+        os.chdir(self.anterior)
+        self.tmp.cleanup()
+
+    def test_comando_interactivo_bloqueado(self):
+        self.assertTrue(c.es_interactivo("python3"))
+        self.assertFalse(c.es_interactivo("python3 archivo.py"))
+
+    def test_verificacion_detecta_error(self):
+        Path("roto.py").write_text("def x(\n", encoding="utf-8")
+        self.assertIn("FALLA", c._verificar_py("roto.py"))
+
+    def test_verificacion_ok(self):
+        Path("bien.py").write_text("print(1)\n", encoding="utf-8")
+        self.assertIn("OK", c._verificar_py("bien.py"))
+
+    def test_mapa_otro_lenguaje(self):
+        Path("main.go").write_text("func Suma(a int) int { return a }\n", encoding="utf-8")
+        mapa = c.generar_mapa(".")
+        self.assertTrue(any("Suma" in str(v) for v in mapa.values()))
+
+    def test_cambiar_carpeta(self):
+        Path("sub").mkdir()
+        self.assertIn("Carpeta de trabajo", c.cambiar_carpeta("sub"))
+        self.assertTrue(os.getcwd().endswith("sub"))
+
+    def test_key_agregar_y_borrar(self):
+        original = c._env_path
+        c._env_path = lambda: Path(self.tmp.name) / ".env"
+        try:
+            self.assertIn("guardada", c.key_agregar("Groq", "clave_de_prueba_123"))
+            self.assertIn("Groq", c.key_listar())
+            self.assertIn("borrada", c.key_borrar("Groq"))
+        finally:
+            c._env_path = original
+            os.environ.pop("GROQ_API_KEY", None)
+
+
 if __name__ == "__main__":
     unittest.main()

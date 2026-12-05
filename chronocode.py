@@ -310,7 +310,7 @@ EXCLUIR_DIRS = {".git", "node_modules", "__pycache__", ".chronocode_backups", "v
 
 
 RE_JS = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|class\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>)")
-EXTENSIONES_MAPA = {".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".htm"}
+EXTENSIONES_MAPA = {".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".htm", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".hpp", ".cs", ".rb", ".php", ".swift", ".sh", ".lua", ".dart"}
 MAX_ARCHIVOS_MAPA = 2000
 
 
@@ -322,6 +322,19 @@ def _simbolos_js(texto):
             nombre = next(g for g in m.groups() if g)
             tipo = "class" if re.search(r"\bclass\s+\w+", linea) else "function"
             out.append(f"{tipo} {nombre} (línea {n})")
+    return out
+
+
+def _simbolos_generico(texto):
+    """Mapa aproximado para otros lenguajes: funciones, clases y tipos por palabras clave comunes."""
+    out = []
+    patron = re.compile(r"^\s*(?:(?:export|public|private|protected|static|async|pub|final|abstract|inline|override)\s+)*(func|fn|def|function|class|struct|interface|enum|impl|trait|object|module|sub)\s+([A-Za-z_][\w.]*)")
+    for n, linea in enumerate(texto.splitlines(), 1):
+        m = patron.match(linea)
+        if m:
+            out.append(f"{m.group(1)} {m.group(2)} (línea {n})")
+        if len(out) >= 200:
+            break
     return out
 
 
@@ -367,8 +380,10 @@ def generar_mapa(raiz="."):
                     simbolos.append(f"def {nodo.name} (línea {nodo.lineno})")
         elif ext in (".html", ".htm"):
             simbolos = _simbolos_html(texto)
-        else:
+        elif ext in (".js", ".jsx", ".ts", ".tsx"):
             simbolos = _simbolos_js(texto)
+        else:
+            simbolos = _simbolos_generico(texto)
         mapa[str(archivo)] = simbolos
     MAPA_ARCHIVO.write_text(json.dumps(mapa, ensure_ascii=False, indent=2), encoding="utf-8")
     return mapa
@@ -991,6 +1006,8 @@ def responder(historial):
             else:
                 vistos.add(firma)
                 resultado = ejecutar(nombre, args)
+                if nombre in ('Write', 'Edit', 'Delete') and str(resultado).startswith('OK'):
+                    regenerar_mapa_si_cambio()
             if resultado.startswith(("BLOQUEADO", "CANCELADO")):
                 console.print(Text(f"⛔ {nombre}: {resultado}", style="yellow"))
             if nombre in ("Write", "Edit") and "Verificación de sintaxis:" in resultado:
@@ -1146,6 +1163,22 @@ def key_listar():
         estado = f"****{valor[-4:]}" if valor else "sin clave"
         lineas.append(f"  {pr['nombre']:<14} {estado}")
     return "Claves guardadas:\n" + "\n".join(lineas)
+
+
+def cambiar_carpeta(destino):
+    """Cambia la carpeta de trabajo del agente (lo usa !cd)."""
+    destino = destino.strip().strip('"').strip("'") or str(Path.home())
+    p = Path(destino).expanduser()
+    if not p.is_absolute():
+        p = Path.cwd() / p
+    try:
+        p = p.resolve()
+        if not p.is_dir():
+            return "No existe la carpeta: " + destino
+        os.chdir(p)
+    except OSError as e:
+        return "No se pudo cambiar de carpeta: " + str(e)
+    return "Carpeta de trabajo: " + str(p)
 
 
 def manejar_comando(linea, historial):
@@ -1484,6 +1517,9 @@ def main():
         console.print(Rule(style="dim"))
         if linea.startswith("!"):
             cmd = linea[1:].strip()
+            if cmd == 'cd' or cmd.startswith('cd '):
+                console.print(Text(cambiar_carpeta(cmd[2:].strip()), style='cyan'))
+                continue
             if cmd:
                 console.print(Text(f"$ {cmd}", style="dim"))
                 console.print(Text(_ejecutar_seguro(cmd)))
