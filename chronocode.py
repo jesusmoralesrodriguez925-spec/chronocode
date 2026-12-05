@@ -1312,6 +1312,8 @@ def mcp_login_generico(nombre):
         meta = _descubrir_auth(cfg["url"])
     except (requests.RequestException, ValueError, RuntimeError) as e:
         return "No pude encontrar cómo iniciar sesión en " + nombre + ": " + str(e)[:150]
+    if not meta.get("device_authorization_endpoint") and meta.get("authorization_endpoint"):
+        return mcp_login_navegador(nombre, meta)
     if not meta.get("device_authorization_endpoint"):
         return (nombre + " usa inicio de sesión con navegador, que ChronoCode todavía no soporta. "
                 "Si tienes un token, usa /mcp token " + nombre + ".")
@@ -1370,6 +1372,115 @@ def mcp_login_generico(nombre):
     except KeyboardInterrupt:
         return "Inicio de sesión cancelado."
     return "Se acabó el tiempo para aprobar el código."
+
+
+MCP_REDIRECT_PORT = 8765
+
+
+def _pkce():
+    import hashlib
+    import base64
+    import secrets as _sec
+    verificador = _sec.token_urlsafe(64)
+    digest = hashlib.sha256(verificador.encode("ascii")).digest()
+    desafio = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+    return verificador, desafio
+
+
+def mcp_login_navegador(nombre, meta):
+    """Inicio de sesión con navegador (código + PKCE). La respuesta vuelve a 127.0.0.1 en tu propio teléfono."""
+    import secrets as _sec
+    import http.server as _hs
+    import threading as _th
+    import urllib.parse as _up
+    servidores, _ = leer_servidores_mcp()
+    cfg = servidores[nombre]
+    redirect = "http://127.0.0.1:" + str(MCP_REDIRECT_PORT) + "/callback"
+    client_id = cfg.get("client_id")
+    if not client_id or cfg.get("redirect") != redirect:
+        reg = meta.get("registration_endpoint")
+        if not reg:
+            return nombre + " no permite registro automático: necesita una app registrada."
+        try:
+            d = requests.post(reg, json={"client_name": "ChronoCode", "redirect_uris": [redirect],
+                                         "grant_types": ["authorization_code", "refresh_token"],
+                                         "response_types": ["code"],
+                                         "token_endpoint_auth_method": "none"}, timeout=20).json()
+        except (requests.RequestException, ValueError) as e:
+            return "No se pudo registrar ChronoCode en " + nombre + ": " + str(e)[:150]
+        if "client_id" not in d:
+            return "El servicio rechazó el registro: " + str(d)[:200]
+        client_id = d["client_id"]
+        cfg["client_id"] = client_id
+        cfg["redirect"] = redirect
+        _guardar_servidores(servidores)
+    verificador, desafio = _pkce()
+    estado = _sec.token_urlsafe(16)
+    resultado = {}
+    evento = _th.Event()
+
+    class _Retorno(_hs.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/callback"):
+                resultado.update(dict(_up.parse_qsl(_up.urlparse(self.path).query)))
+                evento.set()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write("<h2>Listo. Vuelve a ChronoCode.</h2>".encode("utf-8"))
+
+        def log_message(self, *args):
+            pass
+
+    try:
+        servidor = _hs.HTTPServer(("127.0.0.1", MCP_REDIRECT_PORT), _Retorno)
+    except OSError:
+        return "El puerto " + str(MCP_REDIRECT_PORT) + " está ocupado. Ciérralo e inténtalo de nuevo."
+    _th.Thread(target=servidor.serve_forever, daemon=True).start()
+    url = meta["authorization_endpoint"] + "?" + _up.urlencode({
+        "response_type": "code", "client_id": client_id, "redirect_uri": redirect,
+        "code_challenge": desafio, "code_challenge_method": "S256",
+        "state": estado})
+    print("")
+    print("1. Copia este enlace COMPLETO y ábrelo en el navegador de tu teléfono:")
+    print(url)
+    print("")
+    print("Apruébalo: el agente lo recibe solo. (Ctrl+C para cancelar)")
+    try:
+        recibido = evento.wait(300)
+    except KeyboardInterrupt:
+        recibido = False
+    servidor.shutdown()
+    servidor.server_close()
+    if not recibido:
+        return "No llegó la aprobación (tiempo agotado o cancelado)."
+    if resultado.get("state") != estado or "code" not in resultado:
+        return "La respuesta no coincide o fue cancelada. Inténtalo de nuevo."
+    try:
+        t = requests.post(meta["token_endpoint"], headers={"Accept": "application/json"},
+                          data={"grant_type": "authorization_code", "code": resultado["code"],
+                                "redirect_uri": redirect, "client_id": client_id,
+                                "code_verifier": verificador},
+                          timeout=20).json()
+    except (requests.RequestException, ValueError) as e:
+        return "No se pudo obtener el token: " + str(e)[:150]
+    if "access_token" not in t:
+        return "El servicio no dio token: " + str(t)[:200]
+    cfg["headers"] = {"Authorization": "Bearer " + t["access_token"]}
+    _guardar_servidores(servidores)
+    return "Sesión iniciada en " + nombre + ". Ahora usa /mcp iniciar " + nombre + "."
+
+
+def mcp_quitar_todos():
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores:
+        return "No hay servidores que quitar."
+    total = len(servidores)
+    for n in list(servidores):
+        if n in MCP_SESIONES:
+            mcp_parar(n)
+    _guardar_servidores({})
+    return "Quitados " + str(total) + " servidores."
 
 
 def mcp_del(nombre):
@@ -1852,7 +1963,10 @@ def manejar_comando(linea, historial):
         if sub and sub[0] == "token" and len(sub) == 2:
             print(mcp_token(sub[1].strip()))
             return True
-        if sub and sub[0] == "del" and len(sub) == 2:
+        if sub and sub[0] == "quitar" and len(sub) == 2 and sub[1] == "todos":
+            print(mcp_quitar_todos())
+            return True
+        if sub and sub[0] in ("del", "quitar") and len(sub) == 2:
             print(mcp_del(sub[1].strip()))
             return True
         if sub and sub[0] == "iniciar" and len(sub) == 2:
