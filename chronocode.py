@@ -1214,6 +1214,126 @@ def mcp_listar():
     return "\n".join(lineas)
 
 
+import shlex as _shlex
+import select
+import queue
+import threading
+import time
+
+MCP_SESIONES = {}
+MCP_APROBADOS = set()
+
+
+class ClienteMCP:
+    """Cliente MCP por stdio (JSON-RPC, un mensaje por línea). Solo arranca si el usuario lo aprueba."""
+
+    def __init__(self, nombre, comando):
+        self.nombre = nombre
+        self.proc = subprocess.Popen(_shlex.split(comando), stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     text=True, bufsize=1)
+        self._id = 0
+
+    def _enviar(self, mensaje):
+        self.proc.stdin.write(json.dumps(mensaje) + "\n")
+        self.proc.stdin.flush()
+
+    def _rpc(self, metodo, params=None):
+        self._id += 1
+        mensaje = {"jsonrpc": "2.0", "id": self._id, "method": metodo}
+        if params is not None:
+            mensaje["params"] = params
+        self._enviar(mensaje)
+        limite = time.monotonic() + 20
+        while True:
+            restante = limite - time.monotonic()
+            if restante <= 0:
+                raise RuntimeError("el servidor no respondió en 20 segundos")
+            listos, _, _ = select.select([self.proc.stdout], [], [], restante)
+            if not listos:
+                raise RuntimeError("el servidor no respondió en 20 segundos")
+            linea = self.proc.stdout.readline()
+            if not linea:
+                detalle = (self.proc.stderr.read() or "")[-300:].strip()
+                raise RuntimeError("el servidor se cerró" + (": " + detalle if detalle else ""))
+            try:
+                r = json.loads(linea)
+            except json.JSONDecodeError:
+                continue
+            if r.get("id") == self._id:
+                if "error" in r:
+                    raise RuntimeError(str(r["error"])[:200])
+                return r.get("result", {})
+
+    def iniciar(self):
+        self._rpc("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                 "clientInfo": {"name": "chronocode", "version": "2.0"}})
+        self._enviar({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        return self._rpc("tools/list").get("tools", [])
+
+    def llamar(self, herramienta, argumentos):
+        r = self._rpc("tools/call", {"name": herramienta, "arguments": argumentos})
+        partes = [c.get("text", "") for c in r.get("content", []) if isinstance(c, dict)]
+        return "\n".join(partes) or json.dumps(r)[:1000]
+
+    def cerrar(self):
+        try:
+            self.proc.kill()
+        except OSError:
+            pass
+
+
+def mcp_arrancar(nombre):
+    servidores, error = leer_servidores_mcp()
+    if error:
+        return error
+    cfg = servidores.get(nombre)
+    if not isinstance(cfg, dict):
+        return "No existe el servidor " + nombre + " en mcp.json."
+    if not cfg.get("habilitado"):
+        return nombre + " está deshabilitado en mcp.json (pon \"habilitado\": true para usarlo)."
+    if nombre in MCP_SESIONES:
+        return nombre + " ya está en marcha."
+    comando = cfg.get("comando", "")
+    console.print(Panel("Se va a iniciar el servidor MCP:\n" + comando,
+                        title="Servidor MCP", border_style="yellow", expand=False))
+    if not confirmar("¿Iniciar " + nombre + "?"):
+        return "CANCELADO por el usuario."
+    try:
+        cliente = ClienteMCP(nombre, comando)
+        herramientas = cliente.iniciar()
+    except (OSError, RuntimeError, ValueError) as e:
+        return "No se pudo iniciar " + nombre + ": " + str(e)[:200]
+    MCP_SESIONES[nombre] = {"cliente": cliente, "herramientas": herramientas}
+    nombres = ", ".join(t.get("name", "?") for t in herramientas) or "ninguna"
+    return nombre + " en marcha. Herramientas: " + nombres
+
+
+def mcp_parar(nombre=None):
+    nombres = [nombre] if nombre else list(MCP_SESIONES)
+    if not nombres:
+        return "No hay servidores MCP en marcha."
+    for n in nombres:
+        sesion = MCP_SESIONES.pop(n, None)
+        if sesion:
+            sesion["cliente"].cerrar()
+    return "Detenido: " + ", ".join(nombres)
+
+
+def mcp_llamar(nombre, herramienta, argumentos):
+    sesion = MCP_SESIONES.get(nombre)
+    if not sesion:
+        return "ERROR: " + nombre + " no está en marcha. Usa /mcp iniciar " + nombre + "."
+    console.print(Panel("Llamar a " + herramienta + " en " + nombre + "\n" + json.dumps(argumentos, ensure_ascii=False)[:500],
+                        title="MCP", border_style="yellow", expand=False))
+    if not confirmar("¿Permitir esta acción?"):
+        return "CANCELADO por el usuario."
+    try:
+        return sesion["cliente"].llamar(herramienta, argumentos)
+    except (OSError, RuntimeError, ValueError) as e:
+        return "ERROR en MCP: " + str(e)[:200]
+
+
 def manejar_comando(linea, historial):
     """Procesa los comandos con /. Devuelve True si el comando se atendió."""
     partes = linea.split(maxsplit=1)
@@ -1373,7 +1493,13 @@ def manejar_comando(linea, historial):
         print(parar_servidor())
         return True
     if cmd == "/mcp":
-        print(mcp_listar())
+        sub = arg.split(maxsplit=1)
+        if sub and sub[0] == "iniciar" and len(sub) == 2:
+            print(mcp_arrancar(sub[1]))
+        elif sub and sub[0] == "parar":
+            print(mcp_parar(sub[1] if len(sub) == 2 else None))
+        else:
+            print(mcp_listar())
         return True
     if cmd == "/rewind":
         print(rewind())
