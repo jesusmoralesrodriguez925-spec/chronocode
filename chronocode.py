@@ -872,6 +872,8 @@ ESQUEMAS.append(_esquema("Instalar",
 
 
 def ejecutar(nombre, args):
+    if nombre.startswith('mcp__'):
+        return mcp_leer_tool(nombre, args)
     if nombre not in HERRAMIENTAS:
         return f"ERROR: herramienta desconocida '{nombre}'."
     try:
@@ -931,7 +933,7 @@ def _llamar_anthropic(prov, mensajes):
                "anthropic-version": "2023-06-01",
                "Content-Type": "application/json"}
     herramientas = [{"name": e["function"]["name"], "description": e["function"]["description"],
-                     "input_schema": e["function"]["parameters"]} for e in ESQUEMAS]
+                     "input_schema": e["function"]["parameters"]} for e in _todos_esquemas()]
     payload = {"model": prov["modelo"], "max_tokens": 4096, "system": system,
                "messages": msgs, **({} if ESTADO_PLAN["sin_herramientas"] else {"tools": herramientas})}
     r = requests.post(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
@@ -950,7 +952,7 @@ def llamar_modelo_openai(prov, mensajes):
                "Content-Type": "application/json"}
     payload = {"model": prov["modelo"], "messages": mensajes}
     if not ESTADO_PLAN["sin_herramientas"]:
-        payload["tools"] = ESQUEMAS
+        payload["tools"] = _todos_esquemas()
         payload["tool_choice"] = "auto"
     r = requests.post(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
     if r.status_code != 200:
@@ -1332,6 +1334,46 @@ def mcp_llamar(nombre, herramienta, argumentos):
         return sesion["cliente"].llamar(herramienta, argumentos)
     except (OSError, RuntimeError, ValueError) as e:
         return "ERROR en MCP: " + str(e)[:200]
+
+
+def _esquemas_mcp():
+    """Herramientas de solo lectura de los servidores en marcha, con el formato que espera el modelo."""
+    out = []
+    for srv, sesion in MCP_SESIONES.items():
+        for t in sesion.get("herramientas", []):
+            if (t.get("annotations") or {}).get("readOnlyHint") is not True:
+                continue
+            params = dict(t.get("inputSchema") or {"type": "object", "properties": {}})
+            params.pop("$schema", None)
+            out.append({"type": "function", "function": {
+                "name": "mcp__" + srv + "__" + t.get("name", ""),
+                "description": "[MCP " + srv + ", solo lectura] " + (t.get("description") or "")[:600],
+                "parameters": params}})
+    return out
+
+
+def _todos_esquemas():
+    return ESQUEMAS + _esquemas_mcp()
+
+
+def mcp_leer_tool(nombre_completo, args):
+    """Ejecuta una herramienta MCP de solo lectura. Sin confirmación: no cambia nada."""
+    partes = nombre_completo.split("__", 2)
+    if len(partes) != 3:
+        return "ERROR: nombre MCP inválido."
+    _, srv, herramienta = partes
+    sesion = MCP_SESIONES.get(srv)
+    if not sesion:
+        return "ERROR: el servidor MCP " + srv + " no está en marcha."
+    permitidas = {t.get("name") for t in sesion.get("herramientas", [])
+                  if (t.get("annotations") or {}).get("readOnlyHint") is True}
+    if herramienta not in permitidas:
+        return "BLOQUEADO: " + herramienta + " no es de solo lectura; no se ofrece al modelo."
+    try:
+        texto = sesion["cliente"].llamar(herramienta, args if isinstance(args, dict) else {})
+    except (OSError, RuntimeError, ValueError) as e:
+        return "ERROR en MCP: " + str(e)[:200]
+    return texto[:16000]
 
 
 def manejar_comando(linea, historial):
