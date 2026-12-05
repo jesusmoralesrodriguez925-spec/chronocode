@@ -1184,7 +1184,43 @@ def cambiar_carpeta(destino):
     return "Carpeta de trabajo: " + str(p)
 
 
-MCP_ARCHIVO = Path.home() / "mcp.json"
+MCP_ARCHIVO = Path.home() / ".chronocode" / "mcp.json"
+MCP_ARCHIVO_ANTIGUO = Path.home() / "mcp.json"
+
+
+def _guardar_servidores(servidores):
+    MCP_ARCHIVO.parent.mkdir(parents=True, exist_ok=True)
+    MCP_ARCHIVO.write_text(json.dumps({"servidores": servidores}, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        os.chmod(MCP_ARCHIVO, 0o600)
+    except OSError:
+        pass
+
+
+def mcp_add(nombre, comando):
+    nombre = nombre.strip()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,30}", nombre):
+        return "El nombre solo puede tener minúsculas, números, guiones y guion bajo (máx. 31)."
+    if not comando.strip():
+        return "Falta el comando del servidor."
+    servidores, error = leer_servidores_mcp()
+    if error and "No hay servidores" not in error:
+        return error
+    servidores = servidores or {}
+    servidores[nombre] = {"comando": comando.strip(), "habilitado": True}
+    _guardar_servidores(servidores)
+    return "Servidor " + nombre + " guardado. Inícialo con /mcp iniciar " + nombre + "."
+
+
+def mcp_del(nombre):
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores or nombre not in servidores:
+        return "No existe el servidor " + nombre + "."
+    if nombre in MCP_SESIONES:
+        mcp_parar(nombre)
+    del servidores[nombre]
+    _guardar_servidores(servidores)
+    return "Servidor " + nombre + " borrado."
 
 
 def leer_servidores_mcp():
@@ -1536,6 +1572,13 @@ def manejar_comando(linea, historial):
         return True
     if cmd == "/mcp":
         sub = arg.split(maxsplit=1)
+        if sub and sub[0] == "add":
+            resto = sub[1].split(maxsplit=1) if len(sub) == 2 else []
+            print(mcp_add(resto[0], resto[1]) if len(resto) == 2 else "Uso: /mcp add NOMBRE COMANDO")
+            return True
+        if sub and sub[0] == "del" and len(sub) == 2:
+            print(mcp_del(sub[1].strip()))
+            return True
         if sub and sub[0] == "iniciar" and len(sub) == 2:
             print(mcp_arrancar(sub[1]))
         elif sub and sub[0] == "parar":
