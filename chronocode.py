@@ -1089,6 +1089,65 @@ def _compactar(historial):
     return "Historial compactado."
 
 
+def _env_path():
+    return Path(__file__).resolve().parent / ".env"
+
+
+def _leer_env():
+    env = _env_path()
+    return env.read_text(encoding="utf-8").splitlines() if env.exists() else []
+
+
+def _escribir_env(lineas):
+    env = _env_path()
+    env.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    try:
+        os.chmod(env, 0o600)
+    except OSError:
+        pass
+
+
+def _proveedor_por_nombre(nombre):
+    return next((pr for pr in PROVEEDORES if pr["nombre"].lower() == nombre.strip().lower()
+                 or pr["env"].lower() == nombre.strip().lower()), None)
+
+
+def key_agregar(nombre, clave):
+    prov = _proveedor_por_nombre(nombre)
+    if prov is None:
+        return "Proveedor no válido. Usa /proveedores para ver los nombres."
+    clave = clave.strip()
+    if len(clave) < 8:
+        return "La clave parece demasiado corta."
+    lineas = [l for l in _leer_env() if not l.startswith(prov["env"] + "=")]
+    lineas.append(f'{prov["env"]}="{clave}"')
+    _escribir_env(lineas)
+    os.environ[prov["env"]] = clave
+    return f"Clave de {prov['nombre']} guardada en .env (****{clave[-4:]})."
+
+
+def key_borrar(nombre):
+    prov = _proveedor_por_nombre(nombre)
+    if prov is None:
+        return "Proveedor no válido."
+    lineas = _leer_env()
+    nuevas = [l for l in lineas if not l.startswith(prov["env"] + "=")]
+    if len(nuevas) == len(lineas):
+        return f"No tenías clave guardada para {prov['nombre']}."
+    _escribir_env(nuevas)
+    os.environ.pop(prov["env"], None)
+    return f"Clave de {prov['nombre']} borrada."
+
+
+def key_listar():
+    lineas = []
+    for pr in PROVEEDORES:
+        valor = os.getenv(pr["env"], "").strip()
+        estado = f"****{valor[-4:]}" if valor else "sin clave"
+        lineas.append(f"  {pr['nombre']:<14} {estado}")
+    return "Claves guardadas:\n" + "\n".join(lineas)
+
+
 def manejar_comando(linea, historial):
     """Procesa los comandos con /. Devuelve True si el comando se atendió."""
     partes = linea.split(maxsplit=1)
@@ -1117,7 +1176,16 @@ def manejar_comando(linea, historial):
         print(re.sub(r"\n?\[exit -?\d+\]$", "", salida))
         return True
     if cmd == "/key":
-        print(_pedir_clave())
+        partes_key = arg.split(maxsplit=2)
+        if not partes_key:
+            print(key_listar())
+            print("Uso: /key add NOMBRE CLAVE  |  /key del NOMBRE")
+        elif partes_key[0] == "add" and len(partes_key) == 3:
+            print(key_agregar(partes_key[1], partes_key[2]))
+        elif partes_key[0] == "del" and len(partes_key) == 2:
+            print(key_borrar(partes_key[1]))
+        else:
+            print("Uso: /key add NOMBRE CLAVE  |  /key del NOMBRE")
         return True
     if cmd == "/proveedores":
         activos = {pr["nombre"] for pr in proveedores_activos()}
