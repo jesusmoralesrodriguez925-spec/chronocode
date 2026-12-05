@@ -1236,7 +1236,9 @@ def mcp_login(nombre):
     if error or not servidores or nombre not in servidores or "url" not in servidores[nombre]:
         return "Ese servidor no es remoto. Añádelo con /mcp add NOMBRE https://..."
     cfg = servidores[nombre]
-    client_id = cfg.get("client_id") or (GITHUB_CLIENT_ID if nombre == "github" else "")
+    if nombre != "github":
+        return mcp_login_generico(nombre)
+    client_id = cfg.get("client_id") or GITHUB_CLIENT_ID
     if not client_id:
         return "Falta el client_id de la app OAuth para " + nombre + "."
     try:
@@ -1266,6 +1268,98 @@ def mcp_login(nombre):
                 continue
             if "access_token" in t:
                 servidores[nombre]["headers"] = {"Authorization": "Bearer " + t["access_token"]}
+                _guardar_servidores(servidores)
+                return "Sesión iniciada en " + nombre + ". Ahora usa /mcp iniciar " + nombre + "."
+            err = t.get("error")
+            if err == "slow_down":
+                intervalo += 5
+            elif err in ("access_denied", "expired_token"):
+                return "Inicio de sesión cancelado o caducado."
+    except KeyboardInterrupt:
+        return "Inicio de sesión cancelado."
+    return "Se acabó el tiempo para aprobar el código."
+
+
+def _json_get(url):
+    r = requests.get(url, headers={"Accept": "application/json"}, timeout=20)
+    r.raise_for_status()
+    return r.json()
+
+
+def _descubrir_auth(url):
+    """Encuentra el servidor de autorización de un servidor MCP (metadatos OAuth estándar)."""
+    import urllib.parse as _up
+    partes = _up.urlparse(url)
+    origen = partes.scheme + "://" + partes.netloc
+    recurso = _json_get(origen + "/.well-known/oauth-protected-resource")
+    emisores = recurso.get("authorization_servers") or []
+    if not emisores:
+        raise RuntimeError("el servicio no declara su servidor de autorización")
+    emisor = emisores[0].rstrip("/")
+    try:
+        return _json_get(emisor + "/.well-known/oauth-authorization-server")
+    except (requests.RequestException, ValueError):
+        return _json_get(emisor + "/.well-known/openid-configuration")
+
+
+def mcp_login_generico(nombre):
+    """Inicio de sesión para cualquier servidor MCP remoto que soporte registro y código de dispositivo."""
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores or nombre not in servidores or "url" not in servidores[nombre]:
+        return "Ese servidor no es remoto. Añádelo con /mcp add NOMBRE https://..."
+    cfg = servidores[nombre]
+    try:
+        meta = _descubrir_auth(cfg["url"])
+    except (requests.RequestException, ValueError, RuntimeError) as e:
+        return "No pude encontrar cómo iniciar sesión en " + nombre + ": " + str(e)[:150]
+    if not meta.get("device_authorization_endpoint"):
+        return (nombre + " usa inicio de sesión con navegador, que ChronoCode todavía no soporta. "
+                "Si tienes un token, usa /mcp token " + nombre + ".")
+    client_id = cfg.get("client_id")
+    if not client_id:
+        reg = meta.get("registration_endpoint")
+        if not reg:
+            return nombre + " no permite registro automático: necesita una app registrada."
+        try:
+            r = requests.post(reg, json={
+                "client_name": "ChronoCode",
+                "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+                "token_endpoint_auth_method": "none"}, timeout=20)
+            d = r.json()
+        except (requests.RequestException, ValueError) as e:
+            return "No se pudo registrar ChronoCode en " + nombre + ": " + str(e)[:150]
+        if "client_id" not in d:
+            return "El servicio rechazó el registro: " + str(d)[:200]
+        client_id = d["client_id"]
+        cfg["client_id"] = client_id
+        _guardar_servidores(servidores)
+    try:
+        r = requests.post(meta["device_authorization_endpoint"], headers={"Accept": "application/json"},
+                          data={"client_id": client_id, "resource": cfg["url"]}, timeout=20)
+        d = r.json()
+    except (requests.RequestException, ValueError) as e:
+        return "No se pudo iniciar el inicio de sesión: " + str(e)[:150]
+    if "device_code" not in d:
+        return "El servicio rechazó el inicio de sesión: " + str(d)[:200]
+    link = d.get("verification_uri_complete") or d.get("verification_uri", "")
+    console.print(Panel("1. Abre este enlace en tu navegador: " + link + "\n"
+                        "2. Escribe este código: " + d.get("user_code", "") + "\n\n"
+                        "El agente espera tu aprobación (Ctrl+C para cancelar).",
+                        title="Iniciar sesión en " + nombre, border_style="cyan", expand=False))
+    intervalo = int(d.get("interval", 5))
+    limite = time.monotonic() + int(d.get("expires_in", 900))
+    try:
+        while time.monotonic() < limite:
+            time.sleep(intervalo)
+            try:
+                t = requests.post(meta["token_endpoint"], headers={"Accept": "application/json"},
+                                  data={"grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                                        "device_code": d["device_code"], "client_id": client_id,
+                                        "resource": cfg["url"]}, timeout=20).json()
+            except (requests.RequestException, ValueError):
+                continue
+            if "access_token" in t:
+                cfg["headers"] = {"Authorization": "Bearer " + t["access_token"]}
                 _guardar_servidores(servidores)
                 return "Sesión iniciada en " + nombre + ". Ahora usa /mcp iniciar " + nombre + "."
             err = t.get("error")
