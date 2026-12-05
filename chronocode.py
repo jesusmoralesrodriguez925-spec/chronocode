@@ -1046,7 +1046,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
-    ("/mcp", "Lista los servidores MCP configurados (solo lectura)"),
+    ("/mcp", "Gestiona servidores MCP: /mcp add, /mcp iniciar, /mcp parar"),
     ("/servir", "Abre tu carpeta en localhost para verla en el navegador"),
     ("/parar", "Detiene el servidor local"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE para crear uno)"),
@@ -1372,7 +1372,51 @@ def mcp_llamar(nombre, herramienta, argumentos):
         return "ERROR en MCP: " + str(e)[:200]
 
 
+MENCIONES_ACTIVAS = set()
+
+
 def _esquemas_mcp():
+    """Herramientas de solo lectura de los servidores mencionados en la petición (con @)."""
+    out = []
+    for srv, sesion in MCP_SESIONES.items():
+        if srv not in MENCIONES_ACTIVAS:
+            continue
+        for t in sesion.get("herramientas", []):
+            if (t.get("annotations") or {}).get("readOnlyHint") is not True:
+                continue
+            params = dict(t.get("inputSchema") or {"type": "object", "properties": {}})
+            params.pop("$schema", None)
+            out.append({"type": "function", "function": {
+                "name": "mcp__" + srv + "__" + t.get("name", ""),
+                "description": "[MCP " + srv + ", solo lectura] " + (t.get("description") or "")[:600],
+                "parameters": params}})
+    return out
+
+
+def activar_menciones(texto):
+    """Lee @nombre en la petición: arranca el servidor si hace falta y lo deja activo para esta petición."""
+    MENCIONES_ACTIVAS.clear()
+    avisos = []
+    servidores, _ = leer_servidores_mcp()
+    servidores = servidores or {}
+    for nombre in dict.fromkeys(re.findall(r"@([a-z0-9][a-z0-9_-]{0,30})", texto)):
+        if nombre not in servidores:
+            avisos.append("No existe el servidor @" + nombre + " (usa /mcp add).")
+            continue
+        if nombre not in MCP_SESIONES:
+            resultado = mcp_arrancar(nombre)
+            if nombre not in MCP_SESIONES:
+                avisos.append(resultado)
+                continue
+        MENCIONES_ACTIVAS.add(nombre)
+    return avisos
+
+
+def _sin_menciones(texto):
+    return re.sub(r"@([a-z0-9][a-z0-9_-]{0,30})", r"\1", texto)
+
+
+def _esquemas_mcp_viejo():
     """Herramientas de solo lectura de los servidores en marcha, con el formato que espera el modelo."""
     out = []
     for srv, sesion in MCP_SESIONES.items():
@@ -1771,6 +1815,10 @@ def main():
                 console.print(Text(f"$ {cmd}", style="dim"))
                 console.print(Text(_ejecutar_seguro(cmd)))
             continue
+        if "@" in linea and not linea.startswith("/"):
+            for aviso in activar_menciones(linea):
+                console.print(Text(aviso, style="yellow"))
+            linea = _sin_menciones(linea)
         if linea.startswith("/"):
             if not manejar_comando(linea, historial):
                 console.print(Text("Comando desconocido. Escribe /help para ver los comandos.",
