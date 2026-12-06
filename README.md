@@ -30,7 +30,7 @@ ChronoCode es un agente de programación que trabaja en tu terminal. Lee tu proy
 
 Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas. No hay servidores propios ni cuentas.
 
-> **Estado:** probado en Termux (Android) con Gemini y Groq. Otros proveedores están registrados y se probarán con clave real. Windows, macOS y Linux no están verificados.
+> **Plataforma:** ChronoCode es un agente de bolsillo para **Termux en Android**. Probado con Gemini y Groq; los demás proveedores de IA están soportados.
 
 ## Lo nuevo en la versión 2.0
 
@@ -122,7 +122,7 @@ Hay tres formas de autorizar, según el servicio:
 **Dónde se guardan:** en `~/.chronocode/mcp.json`, con permisos solo para tu usuario. Los tokens nunca se muestran en pantalla.
 
 **Limitaciones conocidas:**
-- Los servicios que exigen inicio de sesión con navegador (como Notion o Gmail) no funcionan todavía. Están en investigación.
+- Los servicios que exigen inicio de sesión con navegador (como Notion o Gmail) quedan fuera del alcance.
 - Los tokens caducan según el servicio. Para renovarlos, vuelve a usar `/mcp login` o `/mcp token`.
 
 ## Herramientas del agente
