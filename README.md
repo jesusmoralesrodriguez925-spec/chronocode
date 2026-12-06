@@ -151,13 +151,13 @@ Hay tres formas de autorizar, según el servicio:
 
 Estas capas reducen el riesgo, pero no sustituyen tu criterio: revisa cada cambio antes de aceptarlo.
 
-## Pendiente
+## Alcance
 
-- Servicios con inicio de sesión con navegador (Notion, Gmail).
-- Proveedores de IA sin clave real: OpenRouter, OpenAI, DeepSeek, Mistral, Perplexity, Grok, Hugging Face, Meta y Anthropic.
-- Revisión de las políticas legales (consumidor, privacidad y términos).
-- Pruebas automáticas para MCP y verificación de sintaxis.
-- Windows, macOS y Linux sin verificar.
+**Soportado:** Termux en Android. Proveedores de IA: Gemini y Groq (probados); OpenRouter, OpenAI, DeepSeek, Mistral AI, Perplexity, Grok (xAI), Hugging Face, Meta AI y Anthropic (soportados).
+
+**Fuera del alcance:** Windows, macOS y Linux, y los servicios que exigen inicio de sesión con navegador (como Notion o Gmail).
+
+**Opcional:** pruebas automáticas para MCP y revisión de las políticas legales.
 
 ## Donaciones
 
