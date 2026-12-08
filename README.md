@@ -175,13 +175,16 @@ Envía únicamente USDT por la red BEP20. Otras redes pueden provocar la pérdid
 | Política de privacidad | [Ver](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/legal/politica-privacidad.html) |
 | Términos de uso | [Ver](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/legal/terminos-uso.html) |
 
-## Versión anterior
+## Versiones
 
-La versión 1 está guardada en el tag `respaldo-v1-completa`:
+**Versión actual: 2.0.0**
 
-```bash
-git checkout respaldo-v1-completa
-```
+| Versión | Estado | Resumen |
+|---|---|---|
+| 1.0.0 | Anterior | Primera versión del agente para Termux, con API Key propia (BYOK). Tag `v1.0.0`. |
+| 2.0.0 | Actual | Verificación de sintaxis, corrección automática, mapa del proyecto, skills, servicios MCP y gestión de claves con `/key`. Tag `v2.0.0`. |
+
+Notas completas de cada versión en [Releases](https://github.com/jesusmoralesrodriguez925-spec/chronocode/releases).
 
 ## Licencia
 
