@@ -1,54 +1,38 @@
 <div align="center">
 
-<img src="assets/chronocode.png" alt="ChronoCode" width="300">
+<img src="assets/chronocode.png" alt="ChronoCode" width="260">
 
-# ChronoCode 2.0
+# ChronoCode
 
-### Un agente de programación con IA en tu bolsillo
+**Un agente de programación con IA que funciona en tu teléfono.**
 
-Crea, edita y ejecuta código desde Termux en tu Android.
-Gratis, de código abierto y con tu propia API Key.
+Crea, edita y ejecuta código desde Termux en Android. Gratis, de código abierto y con tu propia API Key.
 
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Termux](https://img.shields.io/badge/probado%20en-Termux-22c55e?style=flat-square)](#instalación)
+[![Termux](https://img.shields.io/badge/plataforma-Termux%20%28Android%29-22c55e?style=flat-square)](#instalación)
 [![Estrellas](https://img.shields.io/github/stars/jesusmoralesrodriguez925-spec/chronocode?style=flat-square&color=f59e0b)](https://github.com/jesusmoralesrodriguez925-spec/chronocode/stargazers)
 
-[![Telegram](https://img.shields.io/badge/Telegram-@chronocode__dv-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/chronocode_dv)
-[![X](https://img.shields.io/badge/X-@chronocodedv-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/chronocodedv)
-[![Web](https://img.shields.io/badge/web-GitHub%20Pages-22c55e?style=flat-square)](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/)
-
-**[Instalación](#instalación)** · **[Comandos](#comandos)** · **[Servicios (MCP)](#servicios-mcp)** · **[Seguridad](#seguridad)** · **[Donar](#donaciones)**
+[Web](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/) · [Telegram](https://t.me/chronocode_dv) · [X](https://x.com/chronocodedv) · [Reportar un problema](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues)
 
 </div>
 
 ---
 
-## ¿Qué es ChronoCode?
+## Qué es
 
-ChronoCode es un agente de programación que trabaja en tu terminal. Lee tu proyecto, crea y edita archivos, ejecuta comandos y pruebas, y **te pide confirmación antes de cada cambio**. Si una prueba falla, corrige el código y vuelve a probar.
+ChronoCode lee tu proyecto, crea y edita archivos, ejecuta comandos y pruebas, y **te pide confirmación antes de cada cambio**. Si una prueba falla, intenta corregir el código y vuelve a probar.
 
-Trae tu propia API Key (BYOK): tus claves y tu código solo se envían al proveedor de IA que elijas. No hay servidores propios ni cuentas.
+- **Pensado para el móvil:** funciona en Termux, sin necesidad de una computadora.
+- **Tu clave, tu control (BYOK):** tus claves y tu código solo se envían al proveedor de IA que elijas.
+- **Sin cuentas ni servidores propios:** no hay registro ni base de datos de usuarios.
+- **Extensible con MCP:** conecta servicios externos con un comando.
 
-> **Plataforma:** ChronoCode es un agente de bolsillo para **Termux en Android**. Probado con Gemini y Groq; los demás proveedores de IA están soportados.
-
-## Lo nuevo en la versión 2.0
-
-| | Función | Qué hace |
-|:---:|---|---|
-| 🔁 | **Autocorrección** | Si una prueba o un comando falla, lee el error, corrige y reintenta (hasta 3 veces). |
-| ✅ | **Verificación de sintaxis** | Tras cada archivo guardado, muestra ✓ o ✗ en pantalla y corrige si hace falta. |
-| 🗺️ | **Mapa del proyecto** | `/mapa` guarda clases y funciones (Python, JS, TS, HTML y otros lenguajes) y se actualiza al cambiar archivos. |
-| 🧩 | **Skills propios** | Instrucciones en texto que el agente carga cuando hace falta. Nunca ejecutan código. |
-| 🌐 | **Servidor local** | `/servir` muestra tu página en el navegador del teléfono, solo en `localhost`. |
-| 🔌 | **Servicios MCP** | Conecta servicios externos con un comando (ver abajo). |
-| 🔑 | **Claves** | `/key` añade y borra claves por nombre, guardadas en tu `.env` local. |
-| 🧠 | **Memoria** | `/remember` guarda lo que le pidas recordar en tu carpeta personal. |
-| 🖥️ | **Comandos con `!`** | `!ls` ejecuta directo en Termux. `!cd` cambia la carpeta de trabajo. |
+> **Importante:** ChronoCode usa modelos de IA, y como cualquier agente de programación **puede cometer errores**: escribir código incorrecto, interpretar mal una petición o proponer cambios que no querías. Revisa cada cambio antes de aceptarlo, y mantén copias de seguridad de tu trabajo (por ejemplo, con `git`).
 
 ## Instalación
 
-**Requisitos:** Python 3, `git`, `bc`, `less` y `nodejs-lts` (para servicios MCP locales).
+Requisitos: Termux, Python 3, `git`, `bc`, `less` y `nodejs-lts` (solo si usarás servicios MCP locales).
 
 ```bash
 pkg install -y python git bc less nodejs-lts
@@ -58,7 +42,7 @@ pip install -r requirements.txt
 python3 chronocode.py
 ```
 
-La primera vez, ChronoCode te pide tu API Key y la guarda sola en `.env`.
+La primera vez, ChronoCode pide tu API Key y la guarda en un archivo `.env` local.
 
 Para abrirlo con un solo comando:
 
@@ -68,115 +52,122 @@ source ~/.bashrc
 chronocode
 ```
 
-## Comandos
+## Uso básico
 
-Escribe `/` para ver el menú. Con Enter ejecutas el comando resaltado.
+Escribe lo que necesitas en lenguaje natural:
+
+```
+crea una página index.html con un botón que diga Pulsame
+ejecuta las pruebas y, si fallan, corrige el código
+explícame qué hace el archivo main.py
+```
+
+Escribe `/` para ver los comandos. Los principales:
 
 | Comando | Qué hace |
 |---|---|
-| `/plan TAREA` | Propone un plan sin ejecutar nada; lo lleva a cabo solo si lo apruebas |
-| `/mapa` | Genera el mapa del proyecto |
-| `/entorno` | Muestra versiones de tu sistema y dependencias del proyecto |
+| `/plan TAREA` | Propone un plan sin ejecutar nada |
+| `/mapa` | Mapa de clases y funciones del proyecto |
+| `/entorno` | Versiones de tu sistema y dependencias |
 | `/skills` | Lista tus skills; `/skills nuevo NOMBRE` crea uno |
-| `/servir` · `/parar` | Muestra o detiene tu proyecto en `localhost` |
-| `/mcp` | Gestiona servicios MCP (ver siguiente sección) |
-| `/key` | Añade o borra una clave: `/key add NOMBRE CLAVE` · `/key del NOMBRE` |
-| `/proveedores` | Muestra los proveedores de IA y cuáles tienen clave |
-| `/file RUTA` · `/run CMD` | Carga un archivo o ejecuta un comando (con confirmación) |
+| `/servir` · `/parar` | Muestra tu proyecto en el navegador del teléfono (`localhost`) |
+| `/mcp` | Gestiona servicios MCP |
+| `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra una clave de proveedor |
+| `/proveedores` | Proveedores de IA y cuáles tienen clave |
 | `/remember TEXTO` · `/memory` | Guarda y muestra tu memoria |
-| `/context` · `/compact` | Muestra y reduce el espacio que usa la conversación |
-| `/diff` · `/rewind` | Muestra los cambios de git o deshace el último cambio del agente |
-| `/clear` · `/help` · `/exit` | Borra el chat, muestra ayuda o sale |
+| `/diff` · `/rewind` | Cambios de git, o deshacer el último cambio del agente |
+| `/help` · `/exit` | Ayuda o salir |
 
-Cualquier otro texto se envía al agente.
+Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`.
 
-## Servicios (MCP)
+## Herramientas del agente
 
-Un servicio MCP le da al agente acceso a herramientas externas. Se conecta con un comando, sin tocar archivos.
+| Herramienta | Qué hace | Confirmación |
+|---|---|:---:|
+| Lectura y búsqueda (`Read`, `Glob`, `Grep`) | Lee archivos y busca por nombre o contenido | No |
+| Escritura y edición (`Write`, `Edit`) | Crea o cambia archivos, con verificación de sintaxis | Sí |
+| Borrado (`Delete`) | Borra archivos o carpetas dentro del proyecto | Sí |
+| Comandos (`Bash`) | Ejecuta comandos de Termux | Sí |
+| Pruebas (`run_tests`) | Revisa la sintaxis y ejecuta las pruebas del proyecto | Sí |
+| Planificación (`TodoWrite`) | Lista de pasos que se marca al avanzar | No |
+| Paquetes (`Instalar`) | Instala paquetes con `pkg` | Sí |
+| Skills (`Skill`, `CrearSkill`, `BorrarSkill`) | Carga, crea o borra instrucciones propias | Sí, al crear o borrar |
+| Servidor local (`Servir`) | Muestra el proyecto en `localhost` | Sí |
 
-**Para servicios que ofrecen una dirección web** (la mayoría):
+## Servicios MCP
+
+Un servicio MCP da al agente acceso a herramientas externas. Se conecta con un comando:
 
 ```
-/mcp add NOMBRE https://la-direccion-del-servicio
+/mcp add NOMBRE https://direccion-del-servicio
 /mcp iniciar NOMBRE
 ```
 
-Después, menciónalo con `@` para usarlo en esa petición:
+Después, menciónalo con `@` en tu petición:
 
 ```
 @NOMBRE ¿qué hay en mi cuenta?
 ```
 
-Hay tres formas de autorizar, según el servicio:
+Según el servicio, la autorización puede ser:
 
-| Tipo | Qué hace el usuario | Ejemplo probado |
-|---|---|---|
-| **Sin cuenta** | Nada: solo `/mcp add` e `/mcp iniciar` | Microsoft Learn (`https://learn.microsoft.com/api/mcp`) |
-| **Código de dispositivo** | `/mcp login NOMBRE`, abre el enlace y aprueba | GitHub |
-| **Token** | `/mcp token NOMBRE` y pega su token (no se muestra) | GitHub con token |
+| Tipo | Qué hace el usuario |
+|---|---|
+| Sin cuenta | Nada: solo `/mcp add` e `/mcp iniciar` |
+| Código de dispositivo | `/mcp login NOMBRE`, abrir el enlace y aprobar |
+| Token | `/mcp token NOMBRE` y pegar el token (no se muestra) |
 
-**Quitar un servicio:** `/mcp quitar NOMBRE`, o `/mcp quitar todos`.
+El agente solo ofrece al modelo las herramientas de **lectura** de cada servicio. Para quitar un servicio: `/mcp quitar NOMBRE`, o `/mcp quitar todos`.
 
-**Lectura y escritura:** el modelo solo ve las herramientas de **lectura** de cada servicio, que no piden confirmación. Las de escritura no se le ofrecen todavía.
+## Proveedores de IA
 
-**Dónde se guardan:** en `~/.chronocode/mcp.json`, con permisos solo para tu usuario. Los tokens nunca se muestran en pantalla.
+Gemini y Groq están probados. Los demás están soportados: OpenRouter, OpenAI, DeepSeek, Mistral AI, Perplexity, Grok (xAI), Hugging Face, Meta AI y Anthropic.
 
-**Limitaciones conocidas:**
-- Los servicios que exigen inicio de sesión con navegador (como Notion o Gmail) quedan fuera del alcance.
-- Los tokens caducan según el servicio. Para renovarlos, vuelve a usar `/mcp login` o `/mcp token`.
-
-## Herramientas del agente
-
-| Herramienta | Qué hace | ¿Pide confirmación? |
-|---|---|:---:|
-| `Read` · `Glob` · `Grep` | Lee archivos y busca por nombre o texto | No |
-| `Write` · `Edit` | Crea o cambia archivos (con verificación de sintaxis) | Sí |
-| `Delete` | Borra un archivo o carpeta dentro del proyecto | Sí |
-| `Bash` | Ejecuta un comando de Termux | Sí |
-| `run_tests` | Revisa la sintaxis y ejecuta las pruebas del proyecto | Sí |
-| `TodoWrite` | Lista de pasos que se marca al avanzar | No |
-| `Instalar` | Instala un paquete con `pkg` (solo en Termux) | Sí |
-| `Skill` · `CrearSkill` · `BorrarSkill` | Carga, crea o borra skills | Solo crear y borrar |
-| `Servir` | Abre el servidor local del proyecto | Sí |
-| Herramientas MCP de lectura | Lo que ofrezca cada servicio conectado | No |
+Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no válida, límite de uso o falta de conexión.
 
 ## Seguridad
 
 - **Carpeta de trabajo:** el agente solo escribe, borra y sirve archivos dentro de la carpeta desde la que lo abriste.
 - **Archivos sensibles:** nunca toca `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
-- **Comandos peligrosos:** bloqueados por una lista (`rm -rf /`, `mkfs`, `sudo`, `curl | sh`, entre otros).
-- **Interactivos:** comandos como `python` sin archivo se bloquean para que no se queden esperando.
-- **Confirmación:** ningún archivo cambia y ningún comando del modelo se ejecuta sin tu `s`.
+- **Comandos peligrosos:** una lista bloquea comandos destructivos (`rm -rf /`, `mkfs`, `sudo`, `curl | sh`, entre otros).
+- **Comandos interactivos:** se bloquean para que no se queden esperando (por ejemplo, `python` sin archivo).
+- **Confirmación:** ningún cambio en archivos ni ningún comando propuesto por el modelo se ejecuta sin tu aprobación.
 - **Claves y tokens:** se guardan en archivos protegidos y nunca se muestran en pantalla.
 
-Estas capas reducen el riesgo, pero no sustituyen tu criterio: revisa cada cambio antes de aceptarlo.
+Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cada cambio antes de aceptarlo.
 
 ## Alcance
 
-**Soportado:** Termux en Android. Proveedores de IA: Gemini y Groq (probados); OpenRouter, OpenAI, DeepSeek, Mistral AI, Perplexity, Grok (xAI), Hugging Face, Meta AI y Anthropic (soportados).
+- **Plataforma:** Termux en Android. ChronoCode está diseñado para el teléfono.
+- **Fuera del alcance:** Windows, macOS y Linux de escritorio, y los servicios MCP que exigen inicio de sesión con navegador.
 
-**Fuera del alcance:** Windows, macOS y Linux, y los servicios que exigen inicio de sesión con navegador (como Notion o Gmail).
+## Limitaciones conocidas
 
-**Opcional:** pruebas automáticas para MCP y revisión de las políticas legales.
+- Los planes gratuitos de los proveedores de IA tienen límites por minuto o por día.
+- Al leer archivos grandes, el agente envía al modelo solo una parte del contenido.
+- El mapa del proyecto detecta con precisión Python; para otros lenguajes, la detección es aproximada.
+- `!cd` no cambia la carpeta del agente: sal de ChronoCode, entra en la carpeta y vuelve a abrirlo.
+
+## Contribuir
+
+Las contribuciones son bienvenidas. Lee [CONTRIBUTING.md](CONTRIBUTING.md) y abre un issue o un pull request. Para reportar vulnerabilidades, sigue [SECURITY.md](SECURITY.md).
 
 ## Donaciones
 
-ChronoCode es gratis y seguirá siéndolo. Si te ayuda, puedes apoyar su desarrollo con una donación voluntaria en USDT:
+ChronoCode es gratuito y seguirá siéndolo. Si te resulta útil, puedes apoyar su desarrollo con una donación voluntaria en USDT:
 
 - **Red:** BNB Smart Chain (BEP20)
 - **Dirección:** `0xe10D30B2914B49d28C8a4BE47e10D9FF61dbeE83`
 
-⚠️ Envía **solo USDT por la red BEP20**. Otras redes pueden provocar la pérdida de los fondos. Nunca te pediremos claves privadas ni frases de recuperación.
+Envía únicamente USDT por la red BEP20. Otras redes pueden provocar la pérdida de los fondos.
 
-## Enlaces importantes
+## Enlaces
 
-| Enlace | Dónde |
+| Recurso | Enlace |
 |---|---|
-| Repositorio | [github.com/jesusmoralesrodriguez925-spec/chronocode](https://github.com/jesusmoralesrodriguez925-spec/chronocode) |
-| Web | [jesusmoralesrodriguez925-spec.github.io/chronocode-web](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/) |
+| Sitio web | [jesusmoralesrodriguez925-spec.github.io/chronocode-web](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/) |
 | Telegram | [t.me/chronocode_dv](https://t.me/chronocode_dv) |
 | X | [x.com/chronocodedv](https://x.com/chronocodedv) |
-| Reportar un problema | [Issues](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues) |
 | Política del consumidor | [Ver](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/legal/politica-consumidor.html) |
 | Política de privacidad | [Ver](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/legal/politica-privacidad.html) |
 | Términos de uso | [Ver](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/legal/terminos-uso.html) |
@@ -191,4 +182,4 @@ git checkout respaldo-v1-completa
 
 ## Licencia
 
-Distribuido bajo licencia [MIT](LICENSE). Las contribuciones son bienvenidas: abre un issue o un pull request.
+Distribuido bajo licencia [MIT](LICENSE).
