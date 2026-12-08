@@ -10,10 +10,13 @@ Crea, edita y ejecuta código desde Termux en Android. Gratis, de código abiert
 
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Termux](https://img.shields.io/badge/plataforma-Termux%20%28Android%29-22c55e?style=flat-square)](#instalación)
-[![Estrellas](https://img.shields.io/github/stars/jesusmoralesrodriguez925-spec/chronocode?style=flat-square&color=f59e0b)](https://github.com/jesusmoralesrodriguez925-spec/chronocode/stargazers)
+[![Termux](https://img.shields.io/badge/Termux-Android-22c55e?style=flat-square&logo=android&logoColor=white)](#instalación)
+[![GitHub](https://img.shields.io/badge/GitHub-repositorio-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/jesusmoralesrodriguez925-spec/chronocode)
 
-[Web](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/) · [Telegram](https://t.me/chronocode_dv) · [X](https://x.com/chronocodedv) · [Reportar un problema](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues)
+[![Web](https://img.shields.io/badge/web-landing-22c55e?style=flat-square)](https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/)
+[![Telegram](https://img.shields.io/badge/Telegram-@chronocode__dv-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/chronocode_dv)
+[![X](https://img.shields.io/badge/X-@chronocodedv-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/chronocodedv)
+[![Reportar](https://img.shields.io/badge/reportar%20un%20problema-issues-f59e0b?style=flat-square)](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues)
 
 </div>
 
