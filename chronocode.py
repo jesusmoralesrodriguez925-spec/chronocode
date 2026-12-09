@@ -960,6 +960,23 @@ def llamar_modelo_openai(prov, mensajes):
     return r.json()["choices"][0]["message"]
 
 
+PATRONES_SECRETOS = [
+    (r"AIza[0-9A-Za-z_\-]{35}", "clave de Google/Gemini"),
+    (r"gsk_[0-9A-Za-z]{20,}", "clave de Groq"),
+    (r"sk-[0-9A-Za-z_\-]{20,}", "clave de OpenAI o compatible"),
+    (r"ghp_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{20,}", "token de GitHub"),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "clave privada"),
+]
+
+
+def secretos_en(texto):
+    """Devuelve el tipo de secreto encontrado en el texto, o None."""
+    for patron, nombre in PATRONES_SECRETOS:
+        if re.search(patron, texto or ""):
+            return nombre
+    return None
+
+
 def responder(historial):
     """Repite: pide al modelo, ejecuta herramientas, devuelve resultados, hasta texto final."""
     provs = proveedores_activos()
@@ -968,6 +985,11 @@ def responder(historial):
     recientes = historial[-MAX_MENSAJES_ENVIO:]
     while recientes and recientes[0]["role"] != "user":
         recientes = recientes[1:]
+    ultimo_usuario = next((m.get("content", "") for m in reversed(recientes) if m.get("role") == "user"), "")
+    tipo = secretos_en(ultimo_usuario)
+    if tipo and not confirmar("Tu mensaje parece contener una " + tipo + ". ¿Enviarlo al modelo de todos modos?"):
+        console.print(Text("Mensaje no enviado. Quita la clave y vuelve a intentarlo.", style="yellow"))
+        return
     regenerar_mapa_si_cambio()
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt() + skills_para_prompt()}] + recientes
     hechos = []
