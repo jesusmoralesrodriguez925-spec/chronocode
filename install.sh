@@ -1,59 +1,73 @@
 #!/usr/bin/env bash
-# ChronoCode - instalador de alias global.
+# Instalador de ChronoCode para Termux.
 # Uso: bash install.sh
-# No instala paquetes ni librerías. Solo crea el comando "chronocode".
-set -e
+# No ejecuta nada sin mostrarlo antes. Pide confirmación para instalar paquetes.
+set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT="$DIR/chronocode.py"
+REPO="https://github.com/jesusmoralesrodriguez925-spec/chronocode.git"
+DESTINO="$HOME/chronocode"
+ALIAS_LINEA="alias chronocode='python3 $DESTINO/chronocode.py'"
 
-if [ ! -f "$SCRIPT" ]; then
-  echo "No encuentro chronocode.py en $DIR"
-  exit 1
+echo "== ChronoCode: instalación en Termux =="
+
+# 1) Comprobar que estamos en Termux
+if [ -z "${PREFIX:-}" ] || [[ "$PREFIX" != *com.termux* ]]; then
+    echo "Este instalador es para Termux (Android). Saliendo sin cambios."
+    exit 1
 fi
 
-# Elige el intérprete de Python disponible
-PY=""
-for cand in python3 python; do
-  if command -v "$cand" >/dev/null 2>&1; then PY="$cand"; break; fi
+# 2) Paquetes que faltan
+necesarios=(python git bc less)
+faltan=()
+for p in "${necesarios[@]}"; do
+    command -v "$p" >/dev/null 2>&1 || faltan+=("$p")
 done
-if [ -z "$PY" ]; then
-  echo "No encuentro Python. Instálalo tú y vuelve a ejecutar este script."
-  exit 1
+if [ "${#faltan[@]}" -gt 0 ]; then
+    echo "Faltan estos paquetes: ${faltan[*]}"
+    read -r -p "¿Instalarlos con pkg? [s/N]: " resp
+    if [[ "$resp" =~ ^[sS]$ ]]; then
+        pkg install -y "${faltan[@]}"
+    else
+        echo "Cancelado: sin paquetes no se puede continuar."
+        exit 1
+    fi
+else
+    echo "Paquetes: todos están instalados."
 fi
 
-OS="$(uname -s 2>/dev/null || echo unknown)"
-case "$OS" in
-  MINGW*|MSYS*|CYGWIN*)  # Git Bash / MSYS en Windows
-    BIN_DIR="$HOME/bin"
-    mkdir -p "$BIN_DIR"
-    cat > "$BIN_DIR/chronocode.bat" <<EOF
-@echo off
-"$PY" "$SCRIPT" %*
-EOF
-    # Asegura que ~/bin esté en el PATH de Git Bash
-    RC="$HOME/.bashrc"
-    grep -qF 'export PATH="$HOME/bin:$PATH"' "$RC" 2>/dev/null || \
-      echo 'export PATH="$HOME/bin:$PATH"' >> "$RC"
-    grep -qF "alias chronocode=" "$RC" 2>/dev/null || \
-      echo "alias chronocode='$PY \"$SCRIPT\"'" >> "$RC"
-    echo "Windows: creado $BIN_DIR/chronocode.bat"
-    echo "Abre una terminal nueva y escribe: chronocode"
-    ;;
-  *)  # Linux, macOS, Termux
-    RC="$HOME/.bashrc"
-    case "${SHELL:-}" in
-      *zsh) RC="$HOME/.zshrc" ;;
-    esac
-    touch "$RC"
-    # Quita un alias anterior de ChronoCode para no duplicarlo
-    sed -i.bak '/# ChronoCode alias/d; /alias chronocode=/d' "$RC" 2>/dev/null || true
-    rm -f "$RC.bak"
-    {
-      echo "# ChronoCode alias"
-      echo "alias chronocode='$PY \"$SCRIPT\"'"
-    } >> "$RC"
-    echo "Alias creado en $RC"
-    echo "Cierra la terminal (en Termux, cierra la app por completo) y escribe: chronocode"
-    ;;
-esac
+# 3) Clonar o actualizar el repo
+if [ -d "$DESTINO/.git" ]; then
+    echo "Actualizando $DESTINO..."
+    git -C "$DESTINO" pull --ff-only
+else
+    echo "Descargando ChronoCode en $DESTINO..."
+    for intento in 1 2 3; do
+        if git clone --depth 1 "$REPO" "$DESTINO"; then
+            break
+        fi
+        rm -rf "$DESTINO"
+        echo "La descarga falló (intento $intento de 3). Reintentando en 5 s..."
+        sleep 5
+        if [ "$intento" -eq 3 ]; then
+            echo "No se pudo descargar ChronoCode. Revisa tu conexión e inténtalo de nuevo."
+            exit 1
+        fi
+    done
+fi
+
+# 4) Dependencias de Python
+echo "Instalando dependencias de Python..."
+pip install -r "$DESTINO/requirements.txt"
+
+# 5) Comando 'chronocode' (sin duplicar el alias)
+if ! grep -qF "$ALIAS_LINEA" "$HOME/.bashrc" 2>/dev/null; then
+    echo "$ALIAS_LINEA" >> "$HOME/.bashrc"
+    echo "Comando 'chronocode' añadido a ~/.bashrc."
+else
+    echo "El comando 'chronocode' ya estaba configurado."
+fi
+
+echo ""
+echo "Listo. Abre una sesión nueva de Termux, o ejecuta: source ~/.bashrc"
+echo "Luego escribe: chronocode"
+echo "La primera vez te pedirá tu API Key y la guardará en tu teléfono."
