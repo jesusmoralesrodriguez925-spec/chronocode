@@ -37,23 +37,24 @@ ChronoCode lee tu proyecto, crea y edita archivos, ejecuta comandos y pruebas, y
 
 Requisitos: Termux, Python 3, `git`, `bc`, `less` y `nodejs-lts` (solo si usarás servicios MCP locales).
 
-```bash
+```
 **Instalación rápida (Termux):** dos comandos.
 
-```bash
+```
+```
 git clone --depth 1 https://github.com/jesusmoralesrodriguez925-spec/chronocode.git
 cd chronocode
 bash install.sh
 ```
-
+```
 `install.sh` instala lo que falte (pide tu confirmación antes de usar `pkg`), descarga las dependencias y crea el comando `chronocode`. Luego escribe `chronocode` y listo.
 ```
-
+```
 `install.sh` instala lo que falte (te pide confirmación antes de usar `pkg`), reintenta la descarga si la red falla y crea el comando `chronocode`. La primera vez, ChronoCode pide tu API Key y la guarda en un archivo `.env` local.
-
+```
 Para abrirlo con un solo comando:
 
-```bash
+```
 echo "alias chronocode='python3 $HOME/chronocode/chronocode.py'" >> ~/.bashrc
 source ~/.bashrc
 chronocode
