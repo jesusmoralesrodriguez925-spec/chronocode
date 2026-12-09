@@ -453,9 +453,6 @@ def write_file(path, content):
                         title=f"Escribir: {path}", title_align="left", border_style="yellow"))
     if not confirmar(f"¿Guardar {path}?"):
         return "CANCELADO por el usuario."
-        v = _verificar_py(path)
-        if v:
-            console.print(Text(("  ✓ " if "OK" in v else "  ✗ ") + v.strip(), style=("green" if "OK" in v else "red")))
     try:
         respaldar(path)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
