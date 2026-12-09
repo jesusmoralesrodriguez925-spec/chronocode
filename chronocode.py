@@ -156,6 +156,8 @@ TEMAS_NO_PERMITIDOS = (
 REGLAS = (
     "Eres ChronoCode, un asistente de programación. Responde en español. "
     "Nunca digas que algo se ejecutó o funcionó si la herramienta no devolvió su salida real; "
+    "solo afirma que creaste, cambiaste, borraste o ejecutaste algo si la herramienta devolvió OK. "
+    "Si devolvió ERROR, BLOQUEADO, CANCELADO o PENDIENTE, dilo tal cual, sin suavizarlo. "
     "Si una operación queda PENDIENTE o el usuario la cancela, dilo tal cual: no afirmes que se aplicó. "
     "si una herramienta da error, dilo tal cual. No repitas una herramienta con los mismos datos. "
     "Si creas una página web, un juego o una app web, al terminar pregunta si quiere verla y, "
@@ -1061,6 +1063,26 @@ def aplicar_pendientes():
     return "\n".join(aplicados)
 
 
+PALABRAS_AFIRMACION = re.compile(
+    r"\b(he (creado|guardado|renombrado|corregido|editado|aplicado|borrado|eliminado|ejecutado|instalado|cambiado)"
+    r"|se (ha|han) (creado|guardado|renombrado|corregido|aplicado|eliminado|borrado|cambiado))\b", re.IGNORECASE)
+
+
+def revisar_afirmaciones(texto, resultados):
+    """Compara lo que dice el modelo con lo que devolvieron las herramientas en esta petición."""
+    if not PALABRAS_AFIRMACION.search(texto or ""):
+        return texto
+    exito = any(r.startswith("OK") for _, r in resultados)
+    no_hechas = [n + ": " + r.splitlines()[0][:120] for n, r in resultados
+                 if r.startswith(("ERROR", "BLOQUEADO", "CANCELADO")) or "Ningún cambio aplicado" in r]
+    if not exito:
+        return (texto + "\n\n⚠️ Aviso: el texto dice que hice un cambio, pero ninguna herramienta "
+                "lo confirmó en esta petición. Revisa tus archivos.")
+    if no_hechas:
+        return texto + "\n\n⚠️ Aviso: algunas acciones no se completaron:\n" + "\n".join(no_hechas)
+    return texto
+
+
 def responder(historial):
     """Repite: pide al modelo, ejecuta herramientas, devuelve resultados, hasta texto final."""
     provs = proveedores_activos()
@@ -1077,6 +1099,7 @@ def responder(historial):
     regenerar_mapa_si_cambio()
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt() + skills_para_prompt()}] + recientes
     hechos = []
+    turno_resultados = []
     vistos = set()
     correcciones = 0
     cambios_antes = len(_leer_indice())
@@ -1097,6 +1120,7 @@ def responder(historial):
         llamadas = msg.get("tool_calls") or []
         if not llamadas:
             resultado_pendiente = aplicar_pendientes()
+            turno_resultados.append(("Aplicar", resultado_pendiente or ""))
             if resultado_pendiente:
                 console.print(Text(resultado_pendiente, style="cyan"))
             texto = (msg.get("content") or "").strip()
@@ -1108,6 +1132,7 @@ def responder(historial):
                     ok = "OK" in v
                     console.print(Text(("  ✓ " if ok else "  ✗ ") + Path(ruta).name + (": OK" if ok else ": " + v.strip()),
                                        style=("green" if ok else "red")))
+            texto = revisar_afirmaciones(texto, turno_resultados)
             historial.append({"role": "assistant", "content": texto})
             return texto
         mensajes.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": llamadas})
@@ -1140,6 +1165,7 @@ def responder(historial):
                         resultado += "\n[Límite de correcciones alcanzado: el archivo sigue con errores.]"
                     else:
                         resultado += "\n[Hay un error de sintaxis. Corrígelo con Edit y verifica otra vez.]"
+            turno_resultados.append((nombre, resultado or ""))
             hechos.append(f"- {nombre}: {resultado.splitlines()[0][:150] if resultado else ''}")
             if nombre in ("run_tests", "Bash") and (resultado.startswith("ERROR") or "[exit " in resultado and "[exit 0]" not in resultado):
                 correcciones += 1
