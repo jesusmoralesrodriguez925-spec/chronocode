@@ -83,6 +83,11 @@ Escribe `/` para ver los comandos. Los principales:
 
 Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`.
 
+## Verificación
+
+- **Por archivo:** cada `.py` que se escribe o edita se revisa de inmediato (✓ o ✗ en pantalla).
+- **Al terminar la petición:** se revisan de nuevo los `.py` que cambiaron, antes de la respuesta final.
+
 ## Herramientas del agente
 
 | Herramienta | Qué hace | Confirmación |
@@ -132,6 +137,8 @@ Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no
 
 - **Aviso ante claves:** si tu mensaje contiene una clave con formato conocido (Gemini, Groq, OpenAI, GitHub), ChronoCode pregunta antes de enviarlo al modelo.
 - **Registro de acciones:** cada cambio del agente queda anotado con fecha en `~/.chronocode/acciones.log`.
+- **Confirmación agrupada (opcional):** con `CHRONO_CONFIRMAR_AGRUPADA=1`, los cambios de una petición se muestran juntos y se aplican con una sola confirmación. Por defecto, cada archivo se confirma por separado.
+- **Reintentos:** si el proveedor no responde por red o da error de servidor, ChronoCode reintenta antes de pasar al siguiente proveedor.
 
 - **Carpeta de trabajo:** el agente solo escribe, borra y sirve archivos dentro de la carpeta desde la que lo abriste.
 - **Archivos sensibles:** nunca toca `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
@@ -180,7 +187,7 @@ Envía únicamente USDT por la red BEP20. Otras redes pueden provocar la pérdid
 
 ## Versiones
 
-**Versión actual: 2.0.0**
+**Versión actual: 2.0.0** (con mejoras de seguridad, reintentos, verificación final y confirmación agrupada opcional)
 
 | Versión | Estado | Resumen |
 |---|---|---|
