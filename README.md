@@ -49,14 +49,6 @@ bash install.sh
 
 `install.sh` instala lo que falte (te pide confirmación antes de usar `pkg`), reintenta la descarga si la red falla y crea el comando `chronocode`. La primera vez, `ChronoCode` pide tu API Key y la guarda en un archivo .env local.
 
-Para abrirlo con un solo comando:
-
-```
-echo "alias chronocode='python3 $HOME/chronocode/chronocode.py'" >> ~/.bashrc
-source ~/.bashrc
-chronocode
-```
-
 ## Uso básico
 
 Escribe lo que necesitas en lenguaje natural:
