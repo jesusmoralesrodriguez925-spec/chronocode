@@ -7,3 +7,4 @@
 | 4b | (repetición) ejecutar pruebas y corregir operaciones.py | sí | 19 | 1 (s) | Corrigió operaciones.py; el aviso previo mostró calc.py con error |
 | 5 | decir dónde está calcular() | sí | 7 | 0 | Respondió sin herramientas (usó el mapa del proyecto) |
 | 6 | /rewind 1 y comprobar que vuelven los archivos | sí | 12 | 1 (s) | Probado con un archivo creado en la misma sesión |
+| 7 | renombrar con N (no debe aplicar) | sí | — | 1 (N) | Cancelación confirmada: archivo sin cambios |
