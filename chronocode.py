@@ -266,8 +266,22 @@ def _guardar_indice(indice):
     INDICE.write_text(json.dumps(indice, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+ACCIONES_LOG = Path.home() / ".chronocode" / "acciones.log"
+
+
+def registrar_accion(texto):
+    """Anota una acción del agente con fecha, en ~/.chronocode/acciones.log."""
+    try:
+        ACCIONES_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with ACCIONES_LOG.open("a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "  " + texto + "\n")
+    except OSError:
+        pass
+
+
 def respaldar(path_str):
     """Guarda la copia del archivo antes de cambiarlo (o anota que era nuevo)."""
+    registrar_accion("cambio en " + str(path_str))
     p = Path(path_str).expanduser().resolve()
     BACKUP_DIR.mkdir(exist_ok=True)
     indice = _leer_indice()
@@ -280,24 +294,28 @@ def respaldar(path_str):
     _guardar_indice(indice)
 
 
-def rewind():
-    """Deshace el cambio más reciente hecho por write_file o edit_file."""
+def rewind(n=1):
+    """Deshace las últimas n acciones del agente (escrituras y ediciones)."""
     indice = _leer_indice()
     if not indice:
         return "No hay cambios para restaurar."
-    ultimo = indice.pop()
-    p = Path(ultimo["path"])
-    try:
-        if ultimo["nuevo"]:
-            p.unlink(missing_ok=True)
-            mensaje = f"Eliminado el archivo que se había creado: {p}"
-        else:
-            p.write_bytes(Path(ultimo["backup"]).read_bytes())
-            mensaje = f"Restaurado: {p}"
-    except OSError as e:
-        return f"ERROR al restaurar: {e}"
+    n = max(1, min(int(n), len(indice)))
+    mensajes = []
+    for _ in range(n):
+        ultimo = indice.pop()
+        p = Path(ultimo["path"])
+        try:
+            if ultimo["nuevo"]:
+                p.unlink(missing_ok=True)
+                mensajes.append("Eliminado el archivo creado: " + str(p))
+            else:
+                p.write_bytes(Path(ultimo["backup"]).read_bytes())
+                mensajes.append("Restaurado: " + str(p))
+        except OSError as e:
+            mensajes.append("ERROR al restaurar " + str(p) + ": " + str(e))
     _guardar_indice(indice)
-    return mensaje
+    registrar_accion("rewind " + str(n))
+    return "\n".join(mensajes)
 
 
 MAX_LECTURA = 8000   # caracteres máximos que se envían al modelo por archivo
@@ -1999,7 +2017,7 @@ def manejar_comando(linea, historial):
             print(mcp_listar())
         return True
     if cmd == "/rewind":
-        print(rewind())
+        print(rewind(arg if arg.isdigit() else 1))
         return True
     return False
 
