@@ -78,7 +78,7 @@ Escribe `/` para ver los comandos. Los principales:
 | `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra una clave de proveedor |
 | `/proveedores` | Proveedores de IA y cuáles tienen clave |
 | `/remember TEXTO` · `/memory` | Guarda y muestra tu memoria |
-| `/diff` · `/rewind` | Cambios de git, o deshacer el último cambio del agente |
+| `/diff` · `/rewind [N]` | Cambios de git, o deshacer las últimas N acciones del agente |
 | `/help` · `/exit` | Ayuda o salir |
 
 Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`.
@@ -129,6 +129,9 @@ Gemini y Groq están probados. Los demás están soportados: OpenRouter, OpenAI,
 Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no válida, límite de uso o falta de conexión.
 
 ## Seguridad
+
+- **Aviso ante claves:** si tu mensaje contiene una clave con formato conocido (Gemini, Groq, OpenAI, GitHub), ChronoCode pregunta antes de enviarlo al modelo.
+- **Registro de acciones:** cada cambio del agente queda anotado con fecha en `~/.chronocode/acciones.log`.
 
 - **Carpeta de trabajo:** el agente solo escribe, borra y sirve archivos dentro de la carpeta desde la que lo abriste.
 - **Archivos sensibles:** nunca toca `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
