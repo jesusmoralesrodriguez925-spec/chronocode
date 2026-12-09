@@ -13,3 +13,7 @@ Abre un [Issue](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issu
 ## Proponer una mejora
 
 Abre un Issue con la etiqueta 
+
+## Acuerdo de contribución
+
+Antes de enviar un Pull Request, lee el [Acuerdo de Licencia de Colaborador (CLA)](CLA.md). El bot te pedirá firmarlo en tu primer PR.
