@@ -905,6 +905,27 @@ def proveedores_activos():
     return [p for p in PROVEEDORES if os.getenv(p["env"], "").strip()]
 
 
+def _post_con_reintentos(url, **kwargs):
+    """POST con hasta 3 intentos y espera creciente. Reintenta solo en fallos de red o 5xx."""
+    import time as _t
+    ultimo = None
+    for intento in range(3):
+        try:
+            r = requests.post(url, **kwargs)
+            if r.status_code >= 500 and intento < 2:
+                ultimo = r
+                _t.sleep(2 * (intento + 1))
+                continue
+            return r
+        except requests.ConnectionError as e:
+            ultimo = e
+            if intento < 2:
+                _t.sleep(2 * (intento + 1))
+    if isinstance(ultimo, Exception):
+        raise ultimo
+    return ultimo
+
+
 def llamar_modelo(prov, mensajes):
     """Devuelve el mensaje del asistente con el mismo formato para todos los proveedores."""
     if prov.get("tipo") == "anthropic":
@@ -954,7 +975,7 @@ def _llamar_anthropic(prov, mensajes):
                      "input_schema": e["function"]["parameters"]} for e in _todos_esquemas()]
     payload = {"model": prov["modelo"], "max_tokens": 4096, "system": system,
                "messages": msgs, **({} if ESTADO_PLAN["sin_herramientas"] else {"tools": herramientas})}
-    r = requests.post(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
+    r = _post_con_reintentos(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
     bloques = r.json().get("content", [])
@@ -972,7 +993,7 @@ def llamar_modelo_openai(prov, mensajes):
     if not ESTADO_PLAN["sin_herramientas"]:
         payload["tools"] = _todos_esquemas()
         payload["tool_choice"] = "auto"
-    r = requests.post(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
+    r = _post_con_reintentos(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
     return r.json()["choices"][0]["message"]
