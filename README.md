@@ -152,6 +152,14 @@ Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cad
 - **Plataforma:** Termux en Android. ChronoCode está diseñado para el teléfono.
 - **Fuera del alcance:** Windows, macOS y Linux de escritorio, y los servicios MCP que exigen inicio de sesión con navegador.
 
+## Veracidad de las respuestas
+
+El modelo puede equivocarse al redactar. Por eso ChronoCode compara sus afirmaciones con lo que devolvieron las herramientas:
+
+- Si dice que creó, cambió o ejecutó algo que no se confirmó, añade un aviso.
+- Si dice que algo no existe pero la herramienta sí lo leyó, añade un aviso.
+- Las acciones canceladas o fallidas se reportan tal cual.
+
 ## Limitaciones conocidas
 
 - Los planes gratuitos de los proveedores de IA tienen límites por minuto o por día.

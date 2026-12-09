@@ -24,5 +24,17 @@ class TestAntiInvencion(unittest.TestCase):
                          "He creado el archivo.")
 
 
+class TestNegacionArchivo(unittest.TestCase):
+    def test_negacion_con_lectura_ok_avisa(self):
+        salida = c.revisar_afirmaciones("El archivo compra.py no existe.",
+                                        [("Read", "precio = 10\nprint(precio)")])
+        self.assertIn("sí lo leyó", salida)
+
+    def test_negacion_sin_lectura_no_avisa(self):
+        salida = c.revisar_afirmaciones("El archivo compra.py no existe.",
+                                        [("Glob", "(sin resultados)")])
+        self.assertNotIn("sí lo leyó", salida)
+
+
 if __name__ == "__main__":
     unittest.main()

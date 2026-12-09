@@ -1068,8 +1068,14 @@ PALABRAS_AFIRMACION = re.compile(
     r"|se (ha|han) (creado|guardado|renombrado|corregido|aplicado|eliminado|borrado|cambiado))\b", re.IGNORECASE)
 
 
+NEGACION_ARCHIVO = re.compile(r"\b(no existe|no se encontr[oó]|no encontr[eé]|no hay ning[uú]n archivo)\b", re.IGNORECASE)
+
+
 def revisar_afirmaciones(texto, resultados):
     """Compara lo que dice el modelo con lo que devolvieron las herramientas en esta petición."""
+    if NEGACION_ARCHIVO.search(texto or "") and any(
+            n == "Read" and r.strip() and not r.startswith("ERROR") for n, r in resultados):
+        texto = texto + "\n\n⚠️ Aviso: el texto dice que algo no existe, pero la herramienta sí lo leyó. Revisa la ruta."
     if not PALABRAS_AFIRMACION.search(texto or ""):
         return texto
     exito = any(r.startswith("OK") for _, r in resultados)
