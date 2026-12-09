@@ -1034,6 +1034,7 @@ def responder(historial):
     hechos = []
     vistos = set()
     correcciones = 0
+    cambios_antes = len(_leer_indice())
     for _ in range(MAX_PASOS):
         msg = None
         for prov in provs:
@@ -1051,6 +1052,14 @@ def responder(historial):
         llamadas = msg.get("tool_calls") or []
         if not llamadas:
             texto = (msg.get("content") or "").strip()
+            tocados = [e["path"] for e in _leer_indice()[cambios_antes:] if str(e.get("path", "")).endswith(".py")]
+            if tocados:
+                console.print(Text("Verificación final de archivos Python tocados:", style="cyan"))
+                for ruta in dict.fromkeys(tocados):
+                    v = _verificar_py(ruta)
+                    ok = "OK" in v
+                    console.print(Text(("  ✓ " if ok else "  ✗ ") + Path(ruta).name + (": OK" if ok else ": " + v.strip()),
+                                       style=("green" if ok else "red")))
             historial.append({"role": "assistant", "content": texto})
             return texto
         mensajes.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": llamadas})
