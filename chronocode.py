@@ -156,6 +156,7 @@ TEMAS_NO_PERMITIDOS = (
 REGLAS = (
     "Eres ChronoCode, un asistente de programación. Responde en español. "
     "Nunca digas que algo se ejecutó o funcionó si la herramienta no devolvió su salida real; "
+    "Si una operación queda PENDIENTE o el usuario la cancela, dilo tal cual: no afirmes que se aplicó. "
     "si una herramienta da error, dilo tal cual. No repitas una herramienta con los mismos datos. "
     "Si creas una página web, un juego o una app web, al terminar pregunta si quiere verla y, "
     "si dice que sí, usa la herramienta Servir. "
@@ -451,6 +452,9 @@ def write_file(path, content):
         return f"BLOQUEADO: {motivo}."
     console.print(Panel(Syntax(content, lenguaje_de(path), theme="monokai", line_numbers=True),
                         title=f"Escribir: {path}", title_align="left", border_style="yellow"))
+    if AGRUPADA:
+        PENDIENTES.append({"tipo": "write", "path": path, "texto": content})
+        return f"PENDIENTE: {path} se guardará al final de la petición, si el usuario confirma."
     if not confirmar(f"¿Guardar {path}?"):
         return "CANCELADO por el usuario."
     try:
@@ -475,6 +479,9 @@ def edit_file(path, old_string, new_string):
         return f"ERROR: el texto aparece {veces} veces (debe aparecer exactamente 1)."
     console.print(Panel(Syntax(f"- {old_string[:300]}\n+ {new_string[:300]}", lenguaje_de(path), theme="monokai"),
                         title=f"Editar: {path}", title_align="left", border_style="yellow"))
+    if AGRUPADA:
+        PENDIENTES.append({"tipo": "edit", "path": path, "old": old_string, "new": new_string})
+        return f"PENDIENTE: cambio en {path} se aplicará al final de la petición, si el usuario confirma."
     if not confirmar(f"¿Aplicar el cambio en {path}?"):
         return "CANCELADO por el usuario."
     respaldar(path)
@@ -1013,6 +1020,47 @@ def secretos_en(texto):
     return None
 
 
+AGRUPADA = os.getenv("CHRONO_CONFIRMAR_AGRUPADA") == "1"
+PENDIENTES = []
+
+
+def aplicar_pendientes():
+    """Muestra todas las operaciones de la petición y pide una sola confirmación para aplicarlas."""
+    if not PENDIENTES:
+        return ""
+    lineas = []
+    for op in PENDIENTES:
+        if op["tipo"] == "write":
+            lineas.append("Crear o reemplazar " + op["path"] + " (" + str(len(op["texto"])) + " caracteres)")
+        else:
+            lineas.append("Cambiar en " + op["path"] + ": '" + op["old"][:60] + "' por '" + op["new"][:60] + "'")
+    console.print(Panel("\n".join(lineas), title="Cambios de esta petición (" + str(len(PENDIENTES)) + ")",
+                        border_style="yellow", expand=False))
+    if not confirmar("¿Aplicar todos estos cambios?"):
+        PENDIENTES.clear()
+        return "Ningún cambio aplicado: cancelado por el usuario."
+    aplicados = []
+    for op in list(PENDIENTES):
+        try:
+            if op["tipo"] == "write":
+                respaldar(op["path"])
+                Path(op["path"]).parent.mkdir(parents=True, exist_ok=True)
+                Path(op["path"]).write_text(op["texto"], encoding="utf-8")
+                aplicados.append("OK: " + op["path"] + " guardado.")
+            else:
+                texto = Path(op["path"]).read_text(encoding="utf-8")
+                if texto.count(op["old"]) != 1:
+                    aplicados.append("ERROR en " + op["path"] + ": el texto ya no aparece una sola vez.")
+                    continue
+                respaldar(op["path"])
+                Path(op["path"]).write_text(texto.replace(op["old"], op["new"], 1), encoding="utf-8")
+                aplicados.append("OK: cambio aplicado en " + op["path"] + ".")
+        except OSError as e:
+            aplicados.append("ERROR en " + op["path"] + ": " + str(e))
+    PENDIENTES.clear()
+    return "\n".join(aplicados)
+
+
 def responder(historial):
     """Repite: pide al modelo, ejecuta herramientas, devuelve resultados, hasta texto final."""
     provs = proveedores_activos()
@@ -1048,6 +1096,9 @@ def responder(historial):
             return "Ningún proveedor respondió. Revisa tus claves o inténtalo más tarde."
         llamadas = msg.get("tool_calls") or []
         if not llamadas:
+            resultado_pendiente = aplicar_pendientes()
+            if resultado_pendiente:
+                console.print(Text(resultado_pendiente, style="cyan"))
             texto = (msg.get("content") or "").strip()
             tocados = [e["path"] for e in _leer_indice()[cambios_antes:] if str(e.get("path", "")).endswith(".py")]
             if tocados:
