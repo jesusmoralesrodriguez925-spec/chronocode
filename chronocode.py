@@ -389,6 +389,8 @@ def generar_mapa(raiz="."):
         ext = archivo.suffix.lower()
         if ext == ".py":
             try:
+                import warnings as _w
+                _w.filterwarnings("ignore", category=SyntaxWarning)
                 arbol = _ast.parse(texto)
             except SyntaxError:
                 mapa[str(archivo)] = {"error": "error de sintaxis"}
