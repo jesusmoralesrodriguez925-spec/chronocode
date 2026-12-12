@@ -2133,6 +2133,9 @@ def manejar_comando(linea, historial):
         return True
     return False
 
+ULTIMO_CAMBIO = {"t": 0.0}
+
+
 def _teclas_menu():
     """Enter: si el menú está abierto, aplica el comando resaltado y lo ejecuta."""
     from prompt_toolkit.key_binding import KeyBindings
@@ -2152,6 +2155,9 @@ def _teclas_menu():
     @teclas.add("enter")
     def _(event):
         buf = event.current_buffer
+        if time.monotonic() - ULTIMO_CAMBIO["t"] < 0.04:
+            buf.insert_text("\n")
+            return
         estado = buf.complete_state
         if estado is not None and estado.completions:
             comp = estado.current_completion or estado.completions[0]
@@ -2160,6 +2166,19 @@ def _teclas_menu():
             if comp.text.strip() in CON_ARGUMENTO:
                 return            # el comando necesita argumento: no se envía
         buf.validate_and_handle()
+
+    @teclas.add("c-j")
+    def _salto_linea(event):
+        """Ctrl+J: inserta un salto de línea sin enviar la petición."""
+        event.current_buffer.insert_text("\n")
+
+    from prompt_toolkit.keys import Keys
+
+    @teclas.add(Keys.BracketedPaste)
+    def _pegar(event):
+        """Pegado: todo el texto entra en la caja de una vez, sin enviarse."""
+        datos = event.data.replace("\r\n", "\n").replace("\r", "\n")
+        event.current_buffer.insert_text(datos)
 
     return teclas
 
@@ -2196,6 +2215,7 @@ def _prompt_dinamico():
 
 _sesion = PromptSession(completer=ComandosCompleter(), complete_while_typing=True,
                         key_bindings=_teclas_menu(), style=ESTILO_PROMPT)
+_sesion.default_buffer.on_text_changed += lambda _: ULTIMO_CAMBIO.update(t=time.monotonic())
 
 
 def leer_linea():
