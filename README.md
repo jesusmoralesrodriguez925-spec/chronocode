@@ -54,9 +54,9 @@ bash install.sh
 Escribe lo que necesitas en lenguaje natural:
 
 ```
-crea una página index.html con un botón que diga Pulsame
-ejecuta las pruebas y, si fallan, corrige el código
-explícame qué hace el archivo main.py
+- crea una página index.html con un botón que diga Pulsame
+- ejecuta las pruebas y, si fallan, corrige el código
+- explícame qué hace el archivo main.py
 ```
 
 Escribe `/` para ver los comandos. Los principales:
