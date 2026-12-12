@@ -97,7 +97,7 @@ PROVEEDORES = [
 
 MAX_MENSAJES_ENVIO = 30    # mensajes del historial que se envían al modelo
 MAX_CORRECCIONES = 3       # intentos de corregir tras un fallo de pruebas o comando
-MAX_PASOS = 10              # pasos de herramientas por petición
+MAX_PASOS = 20              # pasos de herramientas por petición
 EXTENSION_A_LENGUAJE = {
     ".py": "python", ".js": "javascript", ".ts": "typescript", ".jsx": "jsx", ".tsx": "tsx",
     ".html": "html", ".css": "css", ".json": "json", ".md": "markdown", ".sh": "bash",
