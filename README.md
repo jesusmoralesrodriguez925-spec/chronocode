@@ -47,7 +47,7 @@ bash install.sh
 
 `install.sh` instala lo que falte (pide tu confirmación antes de usar `pkg`), descarga las dependencias y crea el comando `chronocode`. Luego escribe `chronocode` y listo.
 
-`install.sh` instala lo que falte (te pide confirmación antes de usar `pkg`), reintenta la descarga si la red falla y crea el comando `chronocode`. La primera vez, `ChronoCode` pide tu API Key y la guarda en un archivo .env local.
+`install.sh`reintenta la descarga si la red falla. La primera vez, `ChronoCode` pide tu API Key y la guarda en un archivo .env local.
 
 ## Uso básico
 
