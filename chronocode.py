@@ -190,7 +190,7 @@ def es_prohibido(cmd):
     return None
 
 
-SENSIBLES = {".env", ".ssh", ".git", ".netrc", ".aws", ".gnupg"}
+SENSIBLES = {".env", ".ssh", ".git", ".netrc", ".aws", ".gnupg", ".npmrc", ".pypirc", ".chronocode", ".chronocode_backups", ".gnupg"}
 
 
 def ruta_permitida(path):
@@ -199,7 +199,8 @@ def ruta_permitida(path):
     base = Path.cwd().resolve()
     if p != base and base not in p.parents:
         return False, "la ruta está fuera de la carpeta de trabajo"
-    if any(parte in SENSIBLES for parte in p.parts):
+    if any(parte in SENSIBLES or parte.startswith(".env") or parte.endswith((".pem", ".key")) or parte.startswith("id_")
+           for parte in p.parts):
         return False, "es un archivo sensible"
     return True, ""
 
@@ -209,10 +210,6 @@ ESTADO_SPINNER = {"activo": None}
 
 def confirmar(pregunta):
     """Pregunta s/N. Pausa el spinner para que no tape la respuesta."""
-    if os.environ.get("CHRONO_CONFIRMAR") == "0":
-        # Solo para pruebas automáticas (benchmark): aprueba sin preguntar
-        print(f"[auto] {pregunta} -> s")
-        return True
     spinner = ESTADO_SPINNER["activo"]
     if spinner is not None:
         spinner.stop()
@@ -305,6 +302,10 @@ def rewind(n=1):
     for _ in range(n):
         ultimo = indice.pop()
         p = Path(ultimo["path"])
+        ok_ruta, motivo_ruta = ruta_permitida(str(p))
+        if not ok_ruta:
+            mensajes.append("BLOQUEADO al restaurar " + str(p) + ": " + motivo_ruta)
+            continue
         try:
             if ultimo["nuevo"]:
                 p.unlink(missing_ok=True)
@@ -438,6 +439,9 @@ def mapa_para_prompt():
 
 
 def read_file(path):
+    ok, motivo = ruta_permitida(path)
+    if not ok:
+        return f"BLOQUEADO: {motivo}."
     try:
         texto = Path(path).read_text(encoding="utf-8", errors="replace")
         if len(texto) > MAX_LECTURA:
@@ -1020,6 +1024,13 @@ def revisar_afirmaciones(texto, resultados):
     return texto
 
 
+def redactar_secretos(texto):
+    """Sustituye claves con formato conocido por [oculto] antes de enviar un resultado al modelo."""
+    for patron, _ in PATRONES_SECRETOS:
+        texto = re.sub(patron, "[oculto]", texto or "")
+    return texto
+
+
 def responder(historial):
     """Repite: pide al modelo, ejecuta herramientas, devuelve resultados, hasta texto final."""
     provs = proveedores_activos()
@@ -1109,6 +1120,7 @@ def responder(historial):
                     resultado += "\n[Límite de correcciones alcanzado: no sigo intentando.]"
                 else:
                     resultado += "\n[Falló. Lee el error, corrige el código y vuelve a ejecutar. Intento " + str(correcciones) + " de " + str(MAX_CORRECCIONES) + ".]"
+            resultado = redactar_secretos(resultado)
             mensajes.append({"role": "tool", "tool_call_id": llamada["id"], "content": resultado})
     return "Se alcanzó el límite de pasos para esta petición."
 
