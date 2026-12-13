@@ -1881,6 +1881,44 @@ def modelo_lista(nombre):
     return "\n".join(lineas)
 
 
+PRESETS = {
+    "filesystem": {"comando": "npx -y @modelcontextprotocol/server-filesystem ."},
+    "github": {"url": "https://api.githubcopilot.com/mcp/"},
+}
+
+
+def mcp_presets_estado():
+    """Lista los MCP de fábrica y si están conectados en esta sesión."""
+    lineas = ["MCP disponibles:"]
+    for nombre in PRESETS:
+        estado = "Conectado" if nombre in MCP_SESIONES else "Desconectado"
+        lineas.append("  " + nombre.ljust(12) + " " + estado)
+    lineas.append("Inicia uno con /mcp iniciar NOMBRE.")
+    return "\n".join(lineas)
+
+
+def mcp_preset_iniciar(nombre):
+    """Inicia un MCP de fábrica. GitHub toma su token del .env (GITHUB_TOKEN)."""
+    if nombre == "github":
+        token = os.getenv("GITHUB_TOKEN", "").strip()
+        servidores, _ = leer_servidores_mcp()
+        servidores = servidores or {}
+        if not token and "github" not in servidores:
+            return ("⚠️ Para usar GitHub, necesitas un token. Ve a github.com/settings/tokens, "
+                    "créalo y ponlo en tu archivo .env como GITHUB_TOKEN=tu_token")
+        if token:
+            servidores["github"] = {"url": PRESETS["github"]["url"], "habilitado": True,
+                                    "headers": {"Authorization": "Bearer " + token}}
+            _guardar_servidores(servidores)
+        return mcp_arrancar("github")
+    servidores, _ = leer_servidores_mcp()
+    servidores = servidores or {}
+    if nombre not in servidores:
+        servidores[nombre] = {"comando": PRESETS[nombre]["comando"], "habilitado": True}
+        _guardar_servidores(servidores)
+    return mcp_arrancar(nombre)
+
+
 def manejar_comando(linea, historial):
     """Procesa los comandos con /. Devuelve True si el comando se atendió."""
     partes = linea.split(maxsplit=1)
@@ -2004,6 +2042,12 @@ def manejar_comando(linea, historial):
         return True
     if cmd == "/mcp":
         sub = arg.split(maxsplit=1)
+        if not sub:
+            print(mcp_presets_estado())
+            return True
+        if sub[0] == "iniciar" and len(sub) == 2 and sub[1].strip() in PRESETS:
+            print(mcp_preset_iniciar(sub[1].strip()))
+            return True
         if sub and sub[0] == "add":
             resto = sub[1].split(maxsplit=1) if len(sub) == 2 else []
             print(mcp_add(resto[0], resto[1]) if len(resto) == 2 else "Uso: /mcp add NOMBRE COMANDO")
