@@ -710,16 +710,6 @@ def servir_carpeta(carpeta=".", puerto=8000):
             f"Sirve solo la carpeta {base}. Usa /parar para detenerlo.")
 
 
-def parar_servidor():
-    if not SERVIDOR["srv"]:
-        return "No hay servidor activo."
-    url = SERVIDOR["url"]
-    SERVIDOR["srv"].shutdown()
-    SERVIDOR["srv"].server_close()
-    SERVIDOR.update(srv=None, url=None)
-    return f"Servidor detenido ({url})."
-
-
 def Servir(carpeta="."):
     """Herramienta del agente: pide confirmación antes de abrir el servidor."""
     console.print(Panel(f"Vas a servir la carpeta {carpeta} solo en localhost.", title="Servidor local", border_style="cyan", expand=False))
@@ -1104,7 +1094,6 @@ def responder(historial):
     if tipo and not confirmar("Tu mensaje parece contener una " + tipo + ". ¿Enviarlo al modelo de todos modos?"):
         console.print(Text("Mensaje no enviado. Quita la clave y vuelve a intentarlo.", style="yellow"))
         return
-    regenerar_mapa_si_cambio()
     mensajes = [{"role": "system", "content": REGLAS + memoria_para_prompt() + mapa_para_prompt() + skills_para_prompt()}] + recientes
     hechos = []
     turno_resultados = []
@@ -1190,20 +1179,13 @@ COMANDOS = [
     ("/clear", "Borra el chat"),
     ("/exit", "Sale del agente"),
     ("/file", "Carga un archivo en el contexto"),
-    ("/run", "Ejecuta un comando de terminal"),
     ("/key", "Añade o cambia una API Key"),
-    ("/proveedores", "Muestra los proveedores y cuáles tienen clave"),
     ("/plan", "Propone un plan y lo ejecuta si lo apruebas"),
-    ("/context", "Muestra cuánto espacio usa la conversación"),
-    ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
     ("/modelo", "Lista los modelos de un proveedor: /modelo lista PROVEEDOR"),
     ("/mcp", "Gestiona servidores MCP: /mcp add, /mcp iniciar, /mcp parar"),
-    ("/servir", "Abre tu carpeta en localhost para verla en el navegador"),
-    ("/parar", "Detiene el servidor local"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE para crear uno)"),
-    ("/entorno", "Muestra las versiones de tu sistema y del proyecto"),
     ("/mapa", "Genera el mapa de tu proyecto Python (clases y funciones)"),
     ("/remember", "Guarda algo en tu memoria a largo plazo (Chrono.md)"),
     ("/memory", "Muestra tu memoria a largo plazo"),
@@ -1224,42 +1206,6 @@ def _guardar_env(variable, valor):
     except OSError:
         pass
     os.environ[variable] = valor
-
-
-def _pedir_clave():
-    print("Proveedores: " + ", ".join(pr["nombre"] for pr in PROVEEDORES))
-    nombre = input("Proveedor (nombre exacto de la lista): ").strip()
-    prov = next((pr for pr in PROVEEDORES if pr["nombre"].lower() == nombre.lower()), None)
-    if prov is None:
-        return "Proveedor no válido."
-    valor = getpass.getpass(f"Clave de {prov['nombre']} (no se muestra): ").strip()
-    if not valor:
-        return "No ingresaste ninguna clave."
-    _guardar_env(prov["env"], valor)
-    return f"Clave de {prov['nombre']} guardada en .env"
-
-
-def _compactar(historial):
-    if len(historial) <= 6:
-        return "Hay muy pocos mensajes para compactar."
-    provs = proveedores_activos()
-    if not provs:
-        return "No hay proveedores configurados."
-    prov = next((x for x in provs if x.get("tipo") != "anthropic"), None)
-    if prov is None:
-        return "Para compactar hace falta un proveedor compatible con OpenAI."
-    viejos = "\n".join(f"{m['role']}: {m.get('content') or ''}" for m in historial[:-6])
-    prompt = ("Resume de forma concisa esta conversación: decisiones, archivos modificados y "
-              "pendientes. Responde solo con el resumen.\n\n" + viejos)
-    headers = {"Authorization": f"Bearer {os.getenv(prov['env']).strip()}", "Content-Type": "application/json"}
-    try:
-        r = requests.post(prov["url"], headers=headers, timeout=TIMEOUT,
-                          json={"model": prov["modelo"], "messages": [{"role": "user", "content": prompt}]})
-        resumen = r.json()["choices"][0]["message"]["content"].strip()
-    except (requests.RequestException, KeyError, ValueError, IndexError) as e:
-        return f"No se pudo compactar: {type(e).__name__}"
-    historial[:] = [{"role": "user", "content": "Resumen de la conversación anterior:\n" + resumen}] + historial[-6:]
-    return "Historial compactado."
 
 
 def _env_path():
@@ -1351,6 +1297,13 @@ def _guardar_servidores(servidores):
 
 
 def mcp_add(nombre, comando):
+    soportados = {
+        "github": "https://api.githubcopilot.com/mcp/",
+    }
+    if nombre.strip() not in soportados:
+        return "Por ahora solo se puede usar el MCP soportado: github."
+    if comando.strip() != soportados[nombre.strip()]:
+        return "La dirección de github debe ser " + soportados[nombre.strip()] + "."
     nombre = nombre.strip()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,30}", nombre):
         return "El nombre solo puede tener minúsculas, números, guiones y guion bajo (máx. 31)."
@@ -1848,20 +1801,6 @@ def mcp_parar(nombre=None):
     return "Detenido: " + ", ".join(nombres)
 
 
-def mcp_llamar(nombre, herramienta, argumentos):
-    sesion = MCP_SESIONES.get(nombre)
-    if not sesion:
-        return "ERROR: " + nombre + " no está en marcha. Usa /mcp iniciar " + nombre + "."
-    console.print(Panel("Llamar a " + herramienta + " en " + nombre + "\n" + json.dumps(argumentos, ensure_ascii=False)[:500],
-                        title="MCP", border_style="yellow", expand=False))
-    if not confirmar("¿Permitir esta acción?"):
-        return "CANCELADO por el usuario."
-    try:
-        return sesion["cliente"].llamar(herramienta, argumentos)
-    except (OSError, RuntimeError, ValueError) as e:
-        return "ERROR en MCP: " + str(e)[:200]
-
-
 MENCIONES_ACTIVAS = set()
 
 
@@ -1904,22 +1843,6 @@ def activar_menciones(texto):
 
 def _sin_menciones(texto):
     return re.sub(r"@([a-z0-9][a-z0-9_-]{0,30})", r"\1", texto)
-
-
-def _esquemas_mcp_viejo():
-    """Herramientas de solo lectura de los servidores en marcha, con el formato que espera el modelo."""
-    out = []
-    for srv, sesion in MCP_SESIONES.items():
-        for t in sesion.get("herramientas", []):
-            if (t.get("annotations") or {}).get("readOnlyHint") is not True:
-                continue
-            params = dict(t.get("inputSchema") or {"type": "object", "properties": {}})
-            params.pop("$schema", None)
-            out.append({"type": "function", "function": {
-                "name": "mcp__" + srv + "__" + t.get("name", ""),
-                "description": "[MCP " + srv + ", solo lectura] " + (t.get("description") or "")[:600],
-                "parameters": params}})
-    return out
 
 
 def _todos_esquemas():
@@ -2038,14 +1961,6 @@ def manejar_comando(linea, historial):
         console.print(Panel(Syntax(contenido[:1500], lenguaje_de(arg), theme="monokai", line_numbers=True),
                         title=f"Archivo: {arg}", title_align="left", border_style="cyan"))
         return True
-    if cmd == "/run":
-        if not arg:
-            print("Uso: /run COMANDO")
-            return True
-        salida = run_command(arg)
-        historial.append({"role": "user", "content": "Salida del comando que ejecuté:\n" + salida[:MAX_SALIDA]})
-        print(re.sub(r"\n?\[exit -?\d+\]$", "", salida))
-        return True
     if cmd == "/key":
         partes_key = arg.split(maxsplit=2)
         if not partes_key:
@@ -2057,12 +1972,6 @@ def manejar_comando(linea, historial):
             print(key_borrar(partes_key[1]))
         else:
             print("Uso: /key add NOMBRE CLAVE  |  /key del NOMBRE")
-        return True
-    if cmd == "/proveedores":
-        activos = {pr["nombre"] for pr in proveedores_activos()}
-        for pr in PROVEEDORES:
-            marca = "sí" if pr["nombre"] in activos else "—"
-            print(f"  {pr['nombre']:<14} clave: {marca:<3} modelo: {pr['modelo']}")
         return True
     if cmd == "/plan":
         if not arg:
@@ -2100,15 +2009,6 @@ def manejar_comando(linea, historial):
         ULTIMA["texto"] = respuesta
         console.print(Markdown(marcar_bloques_sin_lenguaje(respuesta), code_theme="monokai"))
         return True
-    if cmd == "/context":
-        usados = len(json.dumps(historial, ensure_ascii=False)) // 4
-        limite = 24000
-        print(f"Tokens estimados: {usados:,} / {limite:,} ({min(100, usados * 100 // limite)}%)")
-        print(f"Mensajes en el historial: {len(historial)}")
-        return True
-    if cmd == "/compact":
-        print(_compactar(historial))
-        return True
     if cmd == "/diff":
         try:
             r = subprocess.run(["git", "diff"], capture_output=True, text=True, timeout=20)
@@ -2136,21 +2036,6 @@ def manejar_comando(linea, historial):
         total = sum(len(v) for v in mapa.values() if isinstance(v, list))
         print(f"Mapa generado: {len(mapa)} archivos, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
         return True
-    if cmd == "/entorno":
-        import platform, sys as _sys
-        print(f"Sistema: {platform.system()} {platform.release()} ({platform.machine()})")
-        print(f"Python: {_sys.version.split()[0]}")
-        for prog in ("node", "git", "pip"):
-            r = subprocess.run([prog, "--version"], capture_output=True, text=True)
-            version = (r.stdout or r.stderr).strip().splitlines()[0] if (r.stdout or r.stderr) else "no instalado"
-            print(f"{prog}: {version}")
-        req = Path("requirements.txt")
-        if req.exists():
-            print("Dependencias del proyecto (requirements.txt):")
-            print(req.read_text(encoding="utf-8").strip())
-        else:
-            print("Este proyecto no tiene requirements.txt.")
-        return True
     if cmd == "/skills":
         if arg.startswith("nuevo "):
             nombre = arg.split(maxsplit=1)[1].strip()
@@ -2170,12 +2055,6 @@ def manejar_comando(linea, historial):
         else:
             for m in skills:
                 print(f"  {m['nombre']:<20} {m['descripcion'] or '(sin descripción)'}")
-        return True
-    if cmd == "/servir":
-        print(servir_carpeta("."))
-        return True
-    if cmd == "/parar":
-        print(parar_servidor())
         return True
     if cmd == "/modelo":
         sub = arg.split(maxsplit=1)
