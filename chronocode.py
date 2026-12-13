@@ -1946,8 +1946,28 @@ def mcp_leer_tool(nombre_completo, args):
     return texto[:16000]
 
 
+OPENAI_COMPATIBLE = {
+    "openai": "https://api.openai.com/v1/models",
+    "groq": "https://api.groq.com/openai/v1/models",
+    "deepseek": "https://api.deepseek.com/models",
+    "mistral ai": "https://api.mistral.ai/v1/models",
+    "openrouter": "https://openrouter.ai/api/v1/models",
+    "grok (xai)": "https://api.x.ai/v1/models",
+    "perplexity": "https://api.perplexity.ai/v1/models",
+}
+
+NOTAS_LISTA = {
+    "openai": "Incluye modelos que no generan texto (audio, imágenes, embeddings).",
+    "groq": "Incluye modelos que no generan texto (audio, moderación).",
+    "openrouter": "Muchos proveedores en una sola lista; el precio cambia por modelo.",
+    "perplexity": "Es la lista del Agent API de Perplexity.",
+    "hugging face": "Modelos de texto servidos por algún proveedor de Hugging Face; no todos sirven para chat.",
+    "meta ai": "Endpoint por probar: no está confirmado en la documentación oficial de Meta.",
+}
+
+
 def modelo_lista(nombre):
-    """Muestra los modelos disponibles del proveedor. Solo lee; no cambia nada."""
+    """Muestra los modelos disponibles del proveedor con su lista. Solo lee; no cambia nada."""
     prov = _proveedor_por_nombre(nombre)
     if prov is None:
         return "Proveedor no válido. Usa /proveedores para ver los nombres."
@@ -1956,7 +1976,6 @@ def modelo_lista(nombre):
         return "No tienes clave para " + prov["nombre"] + ". Añádela con /key add " + prov["nombre"] + " CLAVE."
     n = prov["nombre"].lower()
     actual = prov.get("modelo", "")
-    nota = ""
     try:
         if n == "gemini":
             r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
@@ -1964,23 +1983,40 @@ def modelo_lista(nombre):
             r.raise_for_status()
             ids = [m["name"].replace("models/", "", 1) for m in r.json().get("models", [])
                    if "generateContent" in m.get("supportedGenerationMethods", [])]
-        elif n in ("openai", "groq"):
-            url = "https://api.openai.com/v1/models" if n == "openai" else "https://api.groq.com/openai/v1/models"
-            r = requests.get(url, headers={"Authorization": "Bearer " + clave}, timeout=20)
+        elif n == "anthropic":
+            r = requests.get("https://api.anthropic.com/v1/models", params={"limit": 1000},
+                             headers={"x-api-key": clave, "anthropic-version": "2023-06-01"}, timeout=20)
             r.raise_for_status()
             ids = [m["id"] for m in r.json().get("data", []) if m.get("id")]
-            nota = "Esta lista incluye modelos que no generan texto (audio, imágenes, embeddings)."
+        elif n in OPENAI_COMPATIBLE:
+            r = requests.get(OPENAI_COMPATIBLE[n], headers={"Authorization": "Bearer " + clave}, timeout=20)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json().get("data", []) if m.get("id")]
+        elif n == "hugging face":
+            r = requests.get("https://huggingface.co/api/models",
+                             params={"inference_provider": "all", "pipeline_tag": "text-generation"},
+                             headers={"Authorization": "Bearer " + clave}, timeout=30)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json() if m.get("id")]
+        elif n == "meta ai":
+            url_chat = prov.get("url", "")
+            if "/chat/completions" not in url_chat:
+                return "No pude calcular la ruta de la lista de Meta. Modelo actual: " + actual + "."
+            base = url_chat.rsplit("/chat/completions", 1)[0]
+            r = requests.get(base + "/models", headers={"Authorization": "Bearer " + clave}, timeout=20)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json().get("data", []) if m.get("id")]
         else:
             return ("No tengo verificada la lista oficial de " + prov["nombre"] + ". "
                     "Consulta su documentación. Modelo actual: " + actual + ".")
-    except (requests.RequestException, ValueError, KeyError) as e:
+    except (requests.RequestException, ValueError, KeyError, TypeError) as e:
         return "No pude consultar la lista: " + str(e)[:150]
     lineas = ["Modelos de " + prov["nombre"] + " (actual: " + actual + "):"]
     lineas += ["  " + i for i in sorted(ids)]
-    if nota:
-        lineas.append(nota)
+    if NOTAS_LISTA.get(n):
+        lineas.append(NOTAS_LISTA[n])
     lineas.append("Un modelo más grande gasta más cuota de tu clave.")
-    return "\n".join(lineas)
+    return "\\n".join(lineas)
 
 
 def manejar_comando(linea, historial):

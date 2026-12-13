@@ -129,9 +129,9 @@ Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no
 
 ## Elegir el modelo
 
-Con `/modelo lista PROVEEDOR` ves los modelos que tu clave puede usar. Hoy está disponible para **Gemini, OpenAI y Groq**, consultando su API oficial. Para los demás, el comando te indica dónde consultar la lista.
+Con `/modelo lista PROVEEDOR` ves los modelos disponibles para tu clave. Usa la lista oficial de cada proveedor: **Gemini, OpenAI, Anthropic, Groq, DeepSeek, Mistral AI, OpenRouter, Grok (xAI), Perplexity y Hugging Face**. Meta AI usa un endpoint que todavía no está confirmado en su documentación oficial: si falla, el comando lo dice.
 
-Un modelo más grande suele dar mejores resultados, pero gasta más cuota. En OpenAI y Groq, la lista incluye modelos que no generan texto (audio, imágenes, embeddings), así que elige uno de chat.
+Un modelo más grande suele dar mejores resultados, pero gasta más cuota. En OpenAI, Groq y Hugging Face la lista incluye modelos que no sirven para chat, así que elige uno de texto.
 
 ## Seguridad
 
