@@ -1884,6 +1884,7 @@ def modelo_lista(nombre):
 PRESETS = {
     "filesystem": {"comando": "npx -y @modelcontextprotocol/server-filesystem ."},
     "github": {"url": "https://api.githubcopilot.com/mcp/"},
+    "web-search": {"comando": "npx -y @brave/brave-search-mcp-server --transport stdio"},
 }
 
 
@@ -1899,6 +1900,9 @@ def mcp_presets_estado():
 
 def mcp_preset_iniciar(nombre):
     """Inicia un MCP de fábrica. GitHub toma su token del .env (GITHUB_TOKEN)."""
+    if nombre == "web-search" and not os.getenv("BRAVE_API_KEY", "").strip():
+        return ("⚠️ Para buscar en internet, necesitas una clave de Brave Search. "
+                "Créala en brave.com/search/api y ponla en tu archivo .env como BRAVE_API_KEY=tu_clave")
     if nombre == "github":
         token = os.getenv("GITHUB_TOKEN", "").strip()
         servidores, _ = leer_servidores_mcp()
