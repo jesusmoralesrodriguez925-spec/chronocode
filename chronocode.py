@@ -1198,6 +1198,7 @@ COMANDOS = [
     ("/compact", "Resume la conversación para liberar espacio"),
     ("/diff", "Muestra los cambios de git con colores"),
     ("/rewind", "Deshace el último cambio del agente"),
+    ("/modelo", "Lista los modelos de un proveedor: /modelo lista PROVEEDOR"),
     ("/mcp", "Gestiona servidores MCP: /mcp add, /mcp iniciar, /mcp parar"),
     ("/servir", "Abre tu carpeta en localhost para verla en el navegador"),
     ("/parar", "Detiene el servidor local"),
@@ -1945,6 +1946,43 @@ def mcp_leer_tool(nombre_completo, args):
     return texto[:16000]
 
 
+def modelo_lista(nombre):
+    """Muestra los modelos disponibles del proveedor. Solo lee; no cambia nada."""
+    prov = _proveedor_por_nombre(nombre)
+    if prov is None:
+        return "Proveedor no válido. Usa /proveedores para ver los nombres."
+    clave = os.getenv(prov["env"], "").strip()
+    if not clave:
+        return "No tienes clave para " + prov["nombre"] + ". Añádela con /key add " + prov["nombre"] + " CLAVE."
+    n = prov["nombre"].lower()
+    actual = prov.get("modelo", "")
+    nota = ""
+    try:
+        if n == "gemini":
+            r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                             params={"key": clave, "pageSize": 1000}, timeout=20)
+            r.raise_for_status()
+            ids = [m["name"].replace("models/", "", 1) for m in r.json().get("models", [])
+                   if "generateContent" in m.get("supportedGenerationMethods", [])]
+        elif n in ("openai", "groq"):
+            url = "https://api.openai.com/v1/models" if n == "openai" else "https://api.groq.com/openai/v1/models"
+            r = requests.get(url, headers={"Authorization": "Bearer " + clave}, timeout=20)
+            r.raise_for_status()
+            ids = [m["id"] for m in r.json().get("data", []) if m.get("id")]
+            nota = "Esta lista incluye modelos que no generan texto (audio, imágenes, embeddings)."
+        else:
+            return ("No tengo verificada la lista oficial de " + prov["nombre"] + ". "
+                    "Consulta su documentación. Modelo actual: " + actual + ".")
+    except (requests.RequestException, ValueError, KeyError) as e:
+        return "No pude consultar la lista: " + str(e)[:150]
+    lineas = ["Modelos de " + prov["nombre"] + " (actual: " + actual + "):"]
+    lineas += ["  " + i for i in sorted(ids)]
+    if nota:
+        lineas.append(nota)
+    lineas.append("Un modelo más grande gasta más cuota de tu clave.")
+    return "\n".join(lineas)
+
+
 def manejar_comando(linea, historial):
     """Procesa los comandos con /. Devuelve True si el comando se atendió."""
     partes = linea.split(maxsplit=1)
@@ -2102,6 +2140,13 @@ def manejar_comando(linea, historial):
         return True
     if cmd == "/parar":
         print(parar_servidor())
+        return True
+    if cmd == "/modelo":
+        sub = arg.split(maxsplit=1)
+        if len(sub) == 2 and sub[0] == "lista":
+            print(modelo_lista(sub[1].strip()))
+        else:
+            print("Uso: /modelo lista PROVEEDOR  (ejemplo: /modelo lista gemini)")
         return True
     if cmd == "/mcp":
         sub = arg.split(maxsplit=1)

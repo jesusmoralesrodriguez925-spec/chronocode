@@ -127,6 +127,12 @@ Gemini y Groq están probados. Los demás están soportados: OpenRouter, OpenAI,
 
 Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no válida, límite de uso o falta de conexión.
 
+## Elegir el modelo
+
+Con `/modelo lista PROVEEDOR` ves los modelos que tu clave puede usar. Hoy está disponible para **Gemini, OpenAI y Groq**, consultando su API oficial. Para los demás, el comando te indica dónde consultar la lista.
+
+Un modelo más grande suele dar mejores resultados, pero gasta más cuota. En OpenAI y Groq, la lista incluye modelos que no generan texto (audio, imágenes, embeddings), así que elige uno de chat.
+
 ## Seguridad
 
 - **Aviso ante claves:** si tu mensaje contiene una clave con formato conocido (Gemini, Groq, OpenAI, GitHub), ChronoCode pregunta antes de enviarlo al modelo.
