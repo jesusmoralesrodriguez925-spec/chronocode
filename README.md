@@ -94,10 +94,6 @@ Por ahora, ChronoCode solo usa el servicio MCP de **GitHub**:
 /mcp iniciar github
 Después, menciónalo con `@github` en tu petición. Solo usa las herramientas de **lectura** de GitHub. Más servicios llegarán después.
 
-## ChronoCode como servidor MCP (próximamente)
-
-La idea es que ChronoCode pueda usarse como servidor MCP desde otras aplicaciones de IA. Todavía no está verificado ni disponible para ChatGPT, Claude u otros clientes.
-
 ## Proveedores de IA
 
 ChronoCode funciona con tu propia clave. Cada clave se añade con `/key add NOMBRE CLAVE`, y la lista de modelos se consulta con `/modelo lista NOMBRE`.
