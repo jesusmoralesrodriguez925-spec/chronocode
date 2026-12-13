@@ -123,13 +123,27 @@ El agente solo ofrece al modelo las herramientas de **lectura** de cada servicio
 
 ## Proveedores de IA
 
-Gemini y Groq están probados. Los demás están soportados: OpenRouter, OpenAI, DeepSeek, Mistral AI, Perplexity, Grok (xAI), Hugging Face, Meta AI y Anthropic.
+ChronoCode funciona con tu propia clave. Cada clave se añade con `/key add NOMBRE CLAVE`, y la lista de modelos se consulta con `/modelo lista NOMBRE`.
 
-Si un proveedor falla, ChronoCode pasa al siguiente e indica el motivo: clave no válida, límite de uso o falta de conexión.
+| Proveedor | Variable de clave | Lista de modelos | Probado con clave real |
+|---|---|---|---|
+| Gemini | `GEMINI_API_KEY` | Documentación oficial | Sí |
+| Groq | `GROQ_API_KEY` | Documentación oficial | Sí |
+| OpenAI | `OPENAI_API_KEY` | Documentación oficial | Sí |
+| Meta AI | `LLAMA_API_KEY` | Por confirmar en la documentación oficial | Sí |
+| Anthropic | `ANTHROPIC_API_KEY` | Documentación oficial | Pendiente |
+| OpenRouter | `OPENROUTER_API_KEY` | Documentación oficial | Pendiente |
+| Mistral AI | `MISTRAL_API_KEY` | Documentación oficial | Pendiente |
+| Perplexity | `PERPLEXITY_API_KEY` | Documentación oficial | Pendiente |
+| Grok (xAI) | `XAI_API_KEY` | Documentación oficial | Pendiente |
+| DeepSeek | `DEEPSEEK_API_KEY` | Documentación oficial | Pendiente |
+| Hugging Face | `HUGGINGFACE_API_KEY` | Documentación oficial | Pendiente |
+
+Si un proveedor falla, ChronoCode pasa al siguiente y te dice el motivo: clave no válida, límite de uso o falta de conexión.
 
 ## Elegir el modelo
 
-Con `/modelo lista PROVEEDOR` ves los modelos disponibles para tu clave. Usa la lista oficial de cada proveedor: **Gemini, OpenAI, Anthropic, Groq, DeepSeek, Mistral AI, OpenRouter, Grok (xAI), Perplexity y Hugging Face**. Meta AI usa un endpoint que todavía no está confirmado en su documentación oficial: si falla, el comando lo dice.
+Con `/modelo lista PROVEEDOR` ves los modelos disponibles para tu clave. La lista se consulta en el endpoint oficial de cada proveedor, salvo Meta AI, que está pendiente de confirmar en su documentación oficial.
 
 Un modelo más grande suele dar mejores resultados, pero gasta más cuota. En OpenAI, Groq y Hugging Face la lista incluye modelos que no sirven para chat, así que elige uno de texto.
 
