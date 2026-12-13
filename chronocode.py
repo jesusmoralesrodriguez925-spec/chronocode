@@ -160,8 +160,6 @@ REGLAS = (
     "Si devolvió ERROR, BLOQUEADO, CANCELADO o PENDIENTE, dilo tal cual, sin suavizarlo. "
     "Si una operación queda PENDIENTE o el usuario la cancela, dilo tal cual: no afirmes que se aplicó. "
     "si una herramienta da error, dilo tal cual. No repitas una herramienta con los mismos datos. "
-    "Si creas una página web, un juego o una app web, al terminar pregunta si quiere verla y, "
-    "si dice que sí, usa la herramienta Servir. "
     "Para tareas de varios pasos usa TodoWrite y márcalas al avanzar. "
     "Si falta una herramienta en Termux, usa Instalar con el nombre del paquete. "
     "Si el mensaje incluye un mapa del proyecto, úsalo primero para responder sobre archivos, "
@@ -663,61 +661,6 @@ def Instalar(paquete):
     return run_command(f"pkg install -y {paquete}")
 
 
-import functools as _functools
-import http.server as _http
-import socketserver as _socketserver
-import threading as _threading
-
-SERVIDOR = {"srv": None, "url": None}
-
-
-class _VisorSeguro(_http.SimpleHTTPRequestHandler):
-    """Sirve solo archivos normales de la carpeta: nunca ocultos (.env, .git...)."""
-    def do_GET(self):
-        partes = [x for x in Path(self.path.split("?")[0]).parts if x not in ("/", "")]
-        if any(x.startswith(".") for x in partes):
-            self.send_error(403, "Archivo no disponible")
-            return
-        super().do_GET()
-
-    def log_message(self, *args):
-        pass
-
-
-class _ServidorLocal(_socketserver.TCPServer):
-    allow_reuse_address = True
-
-
-def servir_carpeta(carpeta=".", puerto=8000):
-    """Inicia un servidor solo en localhost para ver la página en el navegador del teléfono."""
-    if SERVIDOR["srv"]:
-        return f"Ya está activo en {SERVIDOR['url']}. Usa /parar para detenerlo."
-    base = Path(carpeta).expanduser().resolve()
-    if not base.is_dir():
-        return f"ERROR: no existe la carpeta {carpeta}."
-    manejador = _functools.partial(_VisorSeguro, directory=str(base))
-    for pto in range(puerto, puerto + 20):
-        try:
-            srv = _ServidorLocal(("127.0.0.1", pto), manejador)
-            break
-        except OSError:
-            continue
-    else:
-        return "ERROR: no encontré un puerto libre."
-    _threading.Thread(target=srv.serve_forever, daemon=True).start()
-    SERVIDOR.update(srv=srv, url=f"http://localhost:{pto}")
-    return (f"Servidor activo: http://localhost:{pto} (ábrelo en el navegador del teléfono). "
-            f"Sirve solo la carpeta {base}. Usa /parar para detenerlo.")
-
-
-def Servir(carpeta="."):
-    """Herramienta del agente: pide confirmación antes de abrir el servidor."""
-    console.print(Panel(f"Vas a servir la carpeta {carpeta} solo en localhost.", title="Servidor local", border_style="cyan", expand=False))
-    if not confirmar("¿Iniciar el servidor local?"):
-        return "CANCELADO por el usuario."
-    return servir_carpeta(carpeta)
-
-
 def run_tests():
     problemas = analisis_estatico(".")
     if problemas:
@@ -858,7 +801,6 @@ ESQUEMAS = [
 
 
 HERRAMIENTAS["TodoWrite"] = TodoWrite
-HERRAMIENTAS["Servir"] = Servir
 HERRAMIENTAS["Skill"] = Skill
 HERRAMIENTAS["BorrarSkill"] = BorrarSkill
 HERRAMIENTAS["CrearSkill"] = CrearSkill
@@ -879,9 +821,6 @@ ESQUEMAS.append(_esquema("CrearSkill",
     "Crea un skill nuevo con instrucciones en texto (pide confirmación). Nunca incluyas código para ejecutar.",
     {"nombre": {"type": "string"}, "descripcion": {"type": "string"}, "contenido": {"type": "string"}},
     ["nombre", "descripcion", "contenido"]))
-ESQUEMAS.append(_esquema("Servir",
-    "Sirve una carpeta del proyecto en localhost para ver una página en el navegador. Pide confirmación.",
-    {"carpeta": {"type": "string"}}, []))
 ESQUEMAS.append(_esquema("Instalar",
     "Instala un paquete en Termux con pkg (pide confirmación). Úsala cuando falte una herramienta.",
     {"paquete": {"type": "string"}}, ["paquete"]))
