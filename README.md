@@ -52,82 +52,51 @@ bash install.sh
 ## Uso básico
 
 Escribe lo que necesitas en lenguaje natural:
-
-```
-- crea una página index.html con un botón que diga Pulsame
-- ejecuta las pruebas y, si fallan, corrige el código
-- explícame qué hace el archivo main.py
-```
-
-Escribe `/` para ver los comandos. Los principales:
+crea una página index.html con un botón que diga Pulsame
+ejecuta las pruebas y, si fallan, corrige el código
+Comandos principales (escribe `/` para ver el menú):
 
 | Comando | Qué hace |
 |---|---|
+| `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra la clave de un proveedor |
+| `/modelo lista PROVEEDOR` | Muestra los modelos disponibles para tu clave |
+| `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
+| `/mcp` | Gestiona el servicio MCP soportado (GitHub) |
+| `/memory` · `/remember TEXTO` | Muestra y guarda tu memoria |
 | `/plan TAREA` | Propone un plan sin ejecutar nada |
 | `/mapa` | Mapa de clases y funciones del proyecto |
-| `/entorno` | Versiones de tu sistema y dependencias |
-| `/skills` | Lista tus skills; `/skills nuevo NOMBRE` crea uno |
-| `/servir` · `/parar` | Muestra tu proyecto en el navegador del teléfono (`localhost`) |
-| `/mcp` | Gestiona servicios MCP |
-| `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra una clave de proveedor |
-| `/proveedores` | Proveedores de IA y cuáles tienen clave |
-| `/remember TEXTO` · `/memory` | Guarda y muestra tu memoria |
-| `/diff` · `/rewind [N]` | Cambios de git, o deshacer las últimas N acciones del agente |
-| `/help` · `/exit` | Ayuda o salir |
+| `/skills` · `/skills nuevo NOMBRE` | Lista o crea tus skills |
+| `/diff` | Muestra los cambios de git |
+| `/file RUTA` | Carga un archivo en la conversación |
+| `/help` · `/clear` · `/exit` | Ayuda, borra el chat o sale |
 
 Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`.
 
 ## Verificación
 
-- **Por archivo:** cada `.py` que se escribe o edita se revisa de inmediato (✓ o ✗ en pantalla).
-- **Al terminar la petición:** se revisan de nuevo los `.py` que cambiaron, antes de la respuesta final.
+- **Por archivo:** cada archivo Python que se escribe o edita se revisa de inmediato (✓ o ✗).
+- **Otros lenguajes:** en desarrollo.
 
 ## Herramientas del agente
 
 | Herramienta | Qué hace | Confirmación |
 |---|---|:---:|
-| Lectura y búsqueda (`Read`, `Glob`, `Grep`) | Lee archivos y busca por nombre o contenido | No |
-| Escritura y edición (`Write`, `Edit`) | Crea o cambia archivos, con verificación de sintaxis | Sí |
-| Borrado (`Delete`) | Borra archivos o carpetas dentro del proyecto | Sí |
-| Comandos (`Bash`) | Ejecuta comandos de Termux | Sí |
-| Pruebas (`run_tests`) | Revisa la sintaxis y ejecuta las pruebas del proyecto | Sí |
-| Planificación (`TodoWrite`) | Lista de pasos que se marca al avanzar | No |
-| Paquetes (`Instalar`) | Instala paquetes con `pkg` | Sí |
-| Skills (`Skill`, `CrearSkill`, `BorrarSkill`) | Carga, crea o borra instrucciones propias | Sí, al crear o borrar |
-| Servidor local (`Servir`) | Muestra el proyecto en `localhost` | Sí |
+| Leer | Lee archivos del proyecto | No |
+| Crear y editar | Crea o cambia archivos | Sí |
+| Borrar | Borra archivos dentro del proyecto | Sí |
+| Comandos y pruebas | Ejecuta comandos y las pruebas del proyecto; si fallan, corrige hasta 3 veces | Sí |
+| Verificación | Revisa la sintaxis de los archivos Python que cambian | No |
 
 ## Servicios MCP
 
-ChronoCode puede usar herramientas de cualquier servicio MCP que acepte conexión local (stdio) o remota (HTTP/SSE). Se añade con `/mcp add`, se inicia con `/mcp iniciar` y se menciona con `@NOMBRE` en tu petición.
+Por ahora, ChronoCode solo usa el servicio MCP de **GitHub**:
+/mcp add github https://api.githubcopilot.com/mcp/
+/mcp iniciar github
+Después, menciónalo con `@github` en tu petición. Solo usa las herramientas de **lectura** de GitHub. Más servicios llegarán después.
 
-Según el servicio, la autorización puede ser sin cuenta, con código de dispositivo o con token. El único tipo que todavía no está soportado es el inicio de sesión con redirección por navegador.
+## ChronoCode como servidor MCP (próximamente)
 
-El agente solo ofrece al modelo las herramientas de **lectura** de cada servicio. Para quitar un servicio: `/mcp quitar NOMBRE`, o `/mcp quitar todos`.
-
-## ChronoCode como servidor MCP
-
-ChronoCode también se puede conectar a otras aplicaciones como servidor MCP. Así, herramientas como Cursor, Windsurf, Claude Desktop u otros agentes pueden usar sus herramientas. El código está en [`servidor-mcp/`](servidor-mcp/).
-
-**Herramientas que expone:** `leer_archivo`, `listar_directorio`, `buscar_texto`, `proponer_escritura`, `aplicar_escritura`, `proponer_comando`, `ejecutar_comando` y `estado_proyecto`.
-
-**Dos modos:**
-- **Seguro** (por defecto): las escrituras y los comandos se simulan; no se ejecuta nada real. Es el modo de la versión en la nube.
-- **Local** (`CHRONO_MODO=local`, en tu computadora): las escrituras y los comandos se proponen primero y solo se aplican con una segunda llamada explícita.
-
-**Conexión local (stdio)**, en la configuración del cliente:
-
-```json
-{
-  "mcpServers": {
-    "chronocode": {
-      "command": "python3",
-      "args": ["/ruta/a/servidor-mcp/mcp_server.py"]
-    }
-  }
-}
-```
-
-**Conexión remota (SSE):** si el servidor está desplegado, la dirección es `https://TU-SERVICIO/sse`. La pantalla exacta para añadirlo cambia según el cliente; consulta su documentación MCP.
+La idea es que ChronoCode pueda usarse como servidor MCP desde otras aplicaciones de IA. Todavía no está verificado ni disponible para ChatGPT, Claude u otros clientes.
 
 ## Proveedores de IA
 
