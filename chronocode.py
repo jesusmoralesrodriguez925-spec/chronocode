@@ -1117,17 +1117,17 @@ COMANDOS = [
     ("/help", "Muestra los comandos"),
     ("/clear", "Borra el chat"),
     ("/exit", "Sale del agente"),
-    ("/file", "Carga un archivo en el contexto"),
-    ("/key", "Añade o cambia una API Key"),
-    ("/plan", "Propone un plan y lo ejecuta si lo apruebas"),
-    ("/diff", "Muestra los cambios de git con colores"),
-    ("/rewind", "Deshace el último cambio del agente"),
+    ("/key", "Añade o borra la clave de un proveedor"),
     ("/modelo", "Lista los modelos de un proveedor: /modelo lista PROVEEDOR"),
-    ("/mcp", "Gestiona servidores MCP: /mcp add, /mcp iniciar, /mcp parar"),
-    ("/skills", "Lista tus skills (o /skills nuevo NOMBRE para crear uno)"),
-    ("/mapa", "Genera el mapa de tu proyecto Python (clases y funciones)"),
-    ("/remember", "Guarda algo en tu memoria a largo plazo (Chrono.md)"),
-    ("/memory", "Muestra tu memoria a largo plazo"),
+    ("/rewind", "Deshace el último cambio (o los últimos N)"),
+    ("/mcp", "Usa el servicio MCP soportado (GitHub)"),
+    ("/memory", "Muestra tu memoria"),
+    ("/remember", "Guarda algo en tu memoria"),
+    ("/plan", "Propone un plan sin ejecutarlo hasta que lo apruebes"),
+    ("/mapa", "Mapa de clases y funciones del proyecto"),
+    ("/skills", "Lista tus skills (o /skills nuevo NOMBRE)"),
+    ("/diff", "Muestra los cambios de git"),
+    ("/file", "Carga un archivo en la conversación"),
 ]
 ULTIMA = {"texto": ""}
 ESTADO_PLAN = {"sin_herramientas": False}
@@ -1878,7 +1878,7 @@ def modelo_lista(nombre):
     if NOTAS_LISTA.get(n):
         lineas.append(NOTAS_LISTA[n])
     lineas.append("Un modelo más grande gasta más cuota de tu clave.")
-    return "\\n".join(lineas)
+    return "\n".join(lineas)
 
 
 def manejar_comando(linea, historial):
