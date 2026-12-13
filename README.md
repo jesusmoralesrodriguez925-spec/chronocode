@@ -69,13 +69,13 @@ install.sh instala lo que falte (pide confirmación antes de usar pkg), descarga
 
 La primera vez, ChronoCode te pide tu API Key y la guarda en un archivo .env local, con permisos solo para tu usuario.
 
-Primeros pasos
+## Primeros pasos
 
 1. Añade tu clave: /key add GEMINI_API_KEY TU_CLAVE.
 2. Revisa los modelos disponibles: /modelo lista gemini.
 3. Escribe tu primera petición, por ejemplo: crea un script saludo.py que pida tu nombre.
 
-Proveedores de IA
+## Proveedores de IA
 
 ChronoCode funciona con tu propia clave. Cada clave se añade con /key add NOMBRE CLAVE, y /modelo lista NOMBRE muestra los modelos que tu clave puede usar.
 
@@ -118,7 +118,7 @@ Pendiente
 
 Un modelo más grande suele dar mejores resultados, pero gasta más cuota de tu clave.
 
-Comandos
+## Comandos
 
 Escribe / para ver el menú. Estos son los comandos principales:
 
@@ -149,7 +149,7 @@ Ayuda, borra el chat, o sale
 
 Los comandos que empiezan con ! se ejecutan directamente en Termux, sin pasar por el modelo: !ls, !git status. !cd cambia la carpeta de trabajo del agente.
 
-Herramientas del agente
+## Herramientas del agente
 
 Herramienta
 Qué hace
@@ -177,7 +177,23 @@ Por ahora, ChronoCode solo usa el servicio MCP de GitHub, en modo de lectura:
 /mcp iniciar github
 Después, menciónalo con @github en tu petición. El agente solo ofrece al modelo las herramientas de lectura de GitHub. Más servicios llegarán después.
 
-Seguridad
+## Servicios MCP
+
+ChronoCode trae tres servicios listos para usar. Para verlos y su estado, escribe `/mcp`:
+
+| Servicio | Qué da | Qué necesita |
+|---|---|---|
+| `filesystem` | Acceso de lectura a los archivos de la carpeta actual | Nada |
+| `github` | Repositorios, issues y pull requests (solo lectura) | `GITHUB_TOKEN` en `.env` |
+| `web-search` | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
+
+Para conectar uno:
+/mcp iniciar filesystem
+Si falta la clave, ChronoCode te dice qué poner en `.env` y dónde conseguirla. Después de conectarlo, menciónalo con `@` en tu petición, por ejemplo `@web-search ¿qué es el protocolo MCP?`.
+
+La primera vez, `npx` descarga el paquete y puede tardar más de 20 segundos. Si aparece un tiempo de espera, vuelve a intentarlo.
+
+## Seguridad
 
 • Carpeta de trabajo: solo escribe y borra dentro de la carpeta desde la que lo abriste.
 • Archivos sensibles: no toca .env, .ssh, .git, .netrc, .aws ni .gnupg.
@@ -187,7 +203,7 @@ Seguridad
 
 Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cada cambio antes de aceptarlo.
 
-Límites conocidos
+## Límites conocidos
 
 • Los modelos pueden equivocarse. Por eso cada cambio pasa por tu confirmación y se puede deshacer.
 • La red móvil puede cortarse. ChronoCode reintenta, pero una tarea larga puede quedar a medias. Repite la petición.
@@ -196,7 +212,7 @@ Límites conocidos
 • /rewind deshace lo que hizo el agente en la sesión actual. Los cambios de sesiones anteriores quedan en el registro, pero no se deshacen con el comando.
 • Los planes gratuitos de los proveedores tienen límites por minuto o por día.
 
-Donaciones
+## Donaciones
 
 ChronoCode es gratuito. Si te resulta útil, puedes apoyarlo con USDT en la red BEP20:
 
@@ -204,6 +220,6 @@ ChronoCode es gratuito. Si te resulta útil, puedes apoyarlo con USDT en la red 
 
 Envía solo USDT por BEP20. Otras redes pueden provocar la pérdida de los fondos.
 
-Licencia
+## Licencia
 
 Distribuido bajo licencia MIT.
