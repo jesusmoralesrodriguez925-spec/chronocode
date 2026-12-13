@@ -98,28 +98,36 @@ Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar 
 
 ## Servicios MCP
 
-Un servicio MCP da al agente acceso a herramientas externas. Se conecta con un comando:
+ChronoCode puede usar herramientas de cualquier servicio MCP que acepte conexión local (stdio) o remota (HTTP/SSE). Se añade con `/mcp add`, se inicia con `/mcp iniciar` y se menciona con `@NOMBRE` en tu petición.
 
-```
-/mcp add NOMBRE https://direccion-del-servicio
-/mcp iniciar NOMBRE
-```
-
-Después, menciónalo con `@` en tu petición:
-
-```
-@NOMBRE ¿qué hay en mi cuenta?
-```
-
-Según el servicio, la autorización puede ser:
-
-| Tipo | Qué hace el usuario |
-|---|---|
-| Sin cuenta | Nada: solo `/mcp add` e `/mcp iniciar` |
-| Código de dispositivo | `/mcp login NOMBRE`, abrir el enlace y aprobar |
-| Token | `/mcp token NOMBRE` y pegar el token (no se muestra) |
+Según el servicio, la autorización puede ser sin cuenta, con código de dispositivo o con token. El único tipo que todavía no está soportado es el inicio de sesión con redirección por navegador.
 
 El agente solo ofrece al modelo las herramientas de **lectura** de cada servicio. Para quitar un servicio: `/mcp quitar NOMBRE`, o `/mcp quitar todos`.
+
+## ChronoCode como servidor MCP
+
+ChronoCode también se puede conectar a otras aplicaciones como servidor MCP. Así, herramientas como Cursor, Windsurf, Claude Desktop u otros agentes pueden usar sus herramientas. El código está en [`servidor-mcp/`](servidor-mcp/).
+
+**Herramientas que expone:** `leer_archivo`, `listar_directorio`, `buscar_texto`, `proponer_escritura`, `aplicar_escritura`, `proponer_comando`, `ejecutar_comando` y `estado_proyecto`.
+
+**Dos modos:**
+- **Seguro** (por defecto): las escrituras y los comandos se simulan; no se ejecuta nada real. Es el modo de la versión en la nube.
+- **Local** (`CHRONO_MODO=local`, en tu computadora): las escrituras y los comandos se proponen primero y solo se aplican con una segunda llamada explícita.
+
+**Conexión local (stdio)**, en la configuración del cliente:
+
+```json
+{
+  "mcpServers": {
+    "chronocode": {
+      "command": "python3",
+      "args": ["/ruta/a/servidor-mcp/mcp_server.py"]
+    }
+  }
+}
+```
+
+**Conexión remota (SSE):** si el servidor está desplegado, la dirección es `https://TU-SERVICIO/sse`. La pantalla exacta para añadirlo cambia según el cliente; consulta su documentación MCP.
 
 ## Proveedores de IA
 
