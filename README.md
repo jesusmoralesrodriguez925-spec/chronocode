@@ -149,6 +149,21 @@ Ayuda, borra el chat, o sale
 
 Los comandos que empiezan con ! se ejecutan directamente en Termux, sin pasar por el modelo: !ls, !git status. !cd cambia la carpeta de trabajo del agente.
 
+## Comandos personalizados y skills
+
+**Comandos personalizados.** Creas un comando con tus instrucciones y lo usas como cualquier otro:
+/comando nuevo revisar-log
+Descripción: revisa el último log y resume los errores
+Instrucciones: lee registro.log, agrupa los errores por tipo y dime cuál parece el más grave.
+FIN
+Después, escribes `/revisar-log` (o `/revisar-log app.py` para pasar un argumento). El agente recibe esas instrucciones y trabaja con sus herramientas y confirmaciones de siempre. Un comando personalizado no ejecuta código por sí mismo.
+
+Gestión: `/comando lista` y `/comando borrar NOMBRE`. Al escribir `/`, tus comandos aparecen en el menú marcados con «(tuyo)»; selecciónalos y se ejecutan. Se guardan en `~/.chronocode/comandos.json`.
+
+**Skills.** Un skill son instrucciones que el agente carga cuando la tarea lo pide:
+/skills nuevo mi-estilo
+Escribes la descripción y las instrucciones directamente en el chat, y terminas con `FIN`. Para cambiar uno existente: `/skills editar mi-estilo`.
+
 ## Herramientas del agente
 
 Herramienta

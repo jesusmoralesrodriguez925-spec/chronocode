@@ -1137,6 +1137,7 @@ COMANDOS = [
     ("/remember", "Guarda algo en tu memoria"),
     ("/plan", "Propone un plan sin ejecutarlo hasta que lo apruebes"),
     ("/mapa", "Mapa de clases y funciones del proyecto"),
+    ("/comando", "Crea y usa tus comandos personalizados: /comando nuevo NOMBRE"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE)"),
     ("/diff", "Muestra los cambios de git"),
     ("/file", "Carga un archivo en la conversación"),
@@ -1935,6 +1936,63 @@ def mcp_preset_iniciar(nombre):
     return mcp_arrancar(nombre)
 
 
+COMANDOS_FILE = Path.home() / ".chronocode" / "comandos.json"
+NOMBRE_VALIDO = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
+
+
+def _comandos_personalizados():
+    try:
+        return json.loads(COMANDOS_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _guardar_comandos(cmds):
+    COMANDOS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    COMANDOS_FILE.write_text(json.dumps(cmds, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _leer_bloque(fin="FIN"):
+    """Lee líneas del usuario hasta una línea que sea solo FIN."""
+    lineas = []
+    while True:
+        try:
+            linea_usuario = input()
+        except EOFError:
+            break
+        if linea_usuario.strip() == fin:
+            break
+        lineas.append(linea_usuario)
+    return "\n".join(lineas).strip()
+
+
+def skill_guardar(nombre, descripcion, cuerpo):
+    carpeta = SKILLS_DIR / nombre
+    carpeta.mkdir(parents=True, exist_ok=True)
+    texto = "---\nname: " + nombre + "\ndescription: " + descripcion + "\n---\n\n" + cuerpo + "\n"
+    ruta = carpeta / "SKILL.md"
+    ruta.write_text(texto, encoding="utf-8")
+    return ruta
+
+
+def expandir_comando_personalizado(linea):
+    """Si /NOMBRE es un comando personalizado, devuelve sus instrucciones; si no, None."""
+    partes = linea[1:].split(maxsplit=1)
+    if not partes:
+        return None
+    nombre = partes[0]
+    if "/" + nombre in {c for c, _ in COMANDOS}:
+        return None
+    datos = _comandos_personalizados().get(nombre)
+    if not datos:
+        return None
+    texto = datos["instrucciones"]
+    if len(partes) > 1:
+        texto += "\n\nArgumento: " + partes[1]
+    console.print(Text("Comando personalizado /" + nombre, style="dim"))
+    return texto
+
+
 def manejar_comando(linea, historial):
     """Procesa los comandos con /. Devuelve True si el comando se atendió."""
     partes = linea.split(maxsplit=1)
@@ -2029,25 +2087,84 @@ def manejar_comando(linea, historial):
         total = sum(len(v) for v in mapa.values() if isinstance(v, list))
         print(f"Mapa generado: {len(mapa)} archivos, {total} clases y funciones. Guardado en {MAPA_ARCHIVO}")
         return True
+    if cmd == "/comando":
+        sub = arg.split(maxsplit=1)
+        cmds = _comandos_personalizados()
+        if not sub or sub[0] == "lista":
+            if not cmds:
+                print("No tienes comandos personalizados. Crea uno con /comando nuevo NOMBRE.")
+            for n, d in cmds.items():
+                print("  /" + n.ljust(18) + " " + d.get("descripcion", ""))
+            return True
+        if sub[0] == "nuevo" and len(sub) == 2:
+            nombre = sub[1].strip()
+            if not NOMBRE_VALIDO.fullmatch(nombre):
+                print("Nombre no válido: minúsculas, números y guiones (2 a 41 caracteres).")
+                return True
+            if "/" + nombre in {c for c, _ in COMANDOS}:
+                print("Ese nombre ya es un comando de ChronoCode. Elige otro.")
+                return True
+            if nombre in cmds:
+                print("Ya existe /" + nombre + ". Bórralo antes con /comando borrar " + nombre + ".")
+                return True
+            desc = input("Descripción (una línea): ").strip()
+            if not desc:
+                print("Cancelado: falta la descripción.")
+                return True
+            print("Escribe las instrucciones para el agente. Cuando termines, escribe FIN en una línea sola.")
+            instr = _leer_bloque("FIN")
+            if not instr:
+                print("Cancelado: no escribiste instrucciones.")
+                return True
+            cmds[nombre] = {"descripcion": desc, "instrucciones": instr}
+            _guardar_comandos(cmds)
+            print("Comando /" + nombre + " guardado. Úsalo escribiendo /" + nombre + ".")
+            return True
+        if sub[0] == "borrar" and len(sub) == 2 and sub[1].strip() in cmds:
+            del cmds[sub[1].strip()]
+            _guardar_comandos(cmds)
+            print("Comando /" + sub[1].strip() + " borrado.")
+            return True
+        print("Uso: /comando lista | /comando nuevo NOMBRE | /comando borrar NOMBRE")
+        return True
     if cmd == "/skills":
-        if arg.startswith("nuevo "):
-            nombre = arg.split(maxsplit=1)[1].strip()
-            modelo = (f"---\nname: {nombre}\ndescription: Describe aquí cuándo usar este skill.\n---\n\n"
-                      "# Instrucciones\n\nEscribe aquí los pasos o reglas que el agente debe seguir.\n")
+        if arg.startswith("nuevo ") or arg.startswith("editar "):
+            accion, nombre = arg.split(maxsplit=1)
+            nombre = nombre.strip()
+            if not NOMBRE_VALIDO.fullmatch(nombre):
+                print("Nombre no válido: minúsculas, números y guiones (2 a 41 caracteres).")
+                return True
             carpeta = SKILLS_DIR / nombre
-            if carpeta.exists():
-                print(f"Ya existe el skill {nombre}.")
-            else:
-                carpeta.mkdir(parents=True)
-                (carpeta / "SKILL.md").write_text(modelo, encoding="utf-8")
-                print(f"Skill creado: {carpeta / 'SKILL.md'}. Edítalo con cualquier editor de texto.")
+            existe = (carpeta / "SKILL.md").is_file()
+            if accion == "nuevo" and existe:
+                print("Ya existe el skill " + nombre + ". Para cambiarlo usa /skills editar " + nombre + ".")
+                return True
+            if accion == "editar" and not existe:
+                print("No existe el skill " + nombre + ". Créalo con /skills nuevo " + nombre + ".")
+                return True
+            desc_actual = ""
+            if existe:
+                meta = _leer_skill_meta(carpeta)
+                desc_actual = meta["descripcion"] if meta else ""
+            sugerencia = (", Enter para dejar: " + desc_actual) if desc_actual else ""
+            desc = input("Descripción (una línea" + sugerencia + "): ").strip() or desc_actual
+            if not desc:
+                print("Cancelado: falta la descripción.")
+                return True
+            print("Escribe las instrucciones del skill. Cuando termines, escribe FIN en una línea sola.")
+            cuerpo = _leer_bloque("FIN")
+            if not cuerpo:
+                print("Cancelado: no escribiste instrucciones.")
+                return True
+            ruta = skill_guardar(nombre, desc, cuerpo)
+            print("Skill guardado: " + str(ruta) + ". Se carga cuando la tarea lo pide.")
             return True
         skills = listar_skills()
         if not skills:
-            print(f"No tienes skills. Crea uno con /skills nuevo NOMBRE (se guardan en {SKILLS_DIR}).")
+            print("No tienes skills. Crea uno con /skills nuevo NOMBRE (se guardan en " + str(SKILLS_DIR) + ").")
         else:
             for m in skills:
-                print(f"  {m['nombre']:<20} {m['descripcion'] or '(sin descripción)'}")
+                print("  " + m["nombre"].ljust(20) + " " + (m["descripcion"] or "(sin descripción)"))
         return True
     if cmd == "/modelo":
         sub = arg.split(maxsplit=1)
@@ -2150,7 +2267,9 @@ if PT_OK:
             texto = document.text_before_cursor
             if not texto.startswith("/") or " " in texto:
                 return
-            for cmd, desc in COMANDOS:
+            personalizados = [("/" + n, "(tuyo) " + d.get("descripcion", ""))
+                              for n, d in _comandos_personalizados().items()]
+            for cmd, desc in list(COMANDOS) + personalizados:
                 if cmd.startswith(texto):
                     yield Completion(cmd + (" " if cmd in CON_ARGUMENTO else ""), start_position=-len(texto), display_meta=desc)
 
@@ -2296,6 +2415,10 @@ def main():
             for aviso in activar_menciones(linea):
                 console.print(Text(aviso, style="yellow"))
             linea = _sin_menciones(linea)
+        if linea.startswith("/"):
+            expandida = expandir_comando_personalizado(linea)
+            if expandida is not None:
+                linea = expandida
         if linea.startswith("/"):
             if not manejar_comando(linea, historial):
                 console.print(Text("Comando desconocido. Escribe /help para ver los comandos.",
