@@ -1138,6 +1138,7 @@ COMANDOS = [
     ("/plan", "Propone un plan sin ejecutarlo hasta que lo apruebes"),
     ("/mapa", "Mapa de clases y funciones del proyecto"),
     ("/comando", "Crea y usa tus comandos personalizados: /comando nuevo NOMBRE"),
+    ("/products", "Abre la tienda de stickers de ChronoCode"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE)"),
     ("/diff", "Muestra los cambios de git"),
     ("/file", "Carga un archivo en la conversación"),
@@ -2172,6 +2173,14 @@ def manejar_comando(linea, historial):
             print(modelo_lista(sub[1].strip()))
         else:
             print("Uso: /modelo lista PROVEEDOR  (ejemplo: /modelo lista gemini)")
+        return True
+    if cmd == "/products":
+        url = "https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/#productos"
+        print("Tienda de stickers: " + url)
+        try:
+            subprocess.run(["termux-open-url", url], timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            print("Ábrela en el navegador con ese enlace.")
         return True
     if cmd == "/mcp":
         sub = arg.split(maxsplit=1)
