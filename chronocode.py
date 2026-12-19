@@ -197,6 +197,8 @@ def ruta_permitida(path):
     """Solo rutas dentro de la carpeta de trabajo y sin archivos sensibles."""
     p = Path(path).expanduser().resolve()
     base = Path.cwd().resolve()
+    if base == Path.home().resolve():
+        return False, "estás en tu carpeta personal; abre ChronoCode dentro de la carpeta de un proyecto"
     if p != base and base not in p.parents:
         return False, "la ruta está fuera de la carpeta de trabajo"
     if any(parte in SENSIBLES or parte.startswith(".env") or parte.endswith((".pem", ".key")) or parte.startswith("id_")
@@ -1815,8 +1817,10 @@ def mcp_leer_tool(nombre_completo, args):
         return "BLOQUEADO: " + herramienta + " no existe en " + srv + "."
     lectura = (info.get("annotations") or {}).get("readOnlyHint") is True
     argumentos = args if isinstance(args, dict) else {}
+    if not lectura and Path.cwd().resolve() == Path.home().resolve():
+        return "BLOQUEADO: no se permiten acciones de escritura MCP desde tu carpeta personal."
     if not lectura:
-        detalle = json.dumps(argumentos, ensure_ascii=False)[:300]
+        detalle = json.dumps(argumentos, ensure_ascii=False, indent=2)
         if not confirmar("¿Ejecutar " + herramienta + " en " + srv + "? Datos: " + detalle):
             return "CANCELADO por el usuario: " + herramienta + " no se ejecutó."
     try:
@@ -1900,9 +1904,9 @@ def modelo_lista(nombre):
 
 
 PRESETS = {
-    "filesystem": {"comando": "npx -y @modelcontextprotocol/server-filesystem ."},
+    "filesystem": {"comando": "npx -y @modelcontextprotocol/server-filesystem@2.5.0 ."},
     "github": {"url": "https://api.githubcopilot.com/mcp/"},
-    "web-search": {"comando": "npx -y @brave/brave-search-mcp-server --transport stdio"},
+    "web-search": {"comando": "npx -y @brave/brave-search-mcp-server@2.2.0 --transport stdio"},
 }
 
 
