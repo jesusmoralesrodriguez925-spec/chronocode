@@ -194,19 +194,23 @@ Después, menciónalo con @github en tu petición. El agente solo ofrece al mode
 
 ## Servicios MCP
 
-ChronoCode trae tres servicios listos para usar. Para verlos y su estado, escribe `/mcp`:
+ChronoCode puede usar herramientas de servicios externos mediante el estándar MCP. Hoy hay tres servicios:
 
-| Servicio | Qué da | Qué necesita |
+| Servicio | Para qué sirve | Qué necesita |
 |---|---|---|
-| `filesystem` | Acceso de lectura a los archivos de la carpeta actual | Nada |
-| `github` | Repositorios, issues y pull requests (solo lectura) | `GITHUB_TOKEN` en `.env` |
+| `filesystem` | Leer y gestionar archivos de la carpeta actual | Nada |
+| `github` | Repositorios, issues, pull requests y más | `GITHUB_TOKEN` en `.env` o `/mcp token github` |
 | `web-search` | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
 
 Para conectar uno:
-/mcp iniciar filesystem
-Si falta la clave, ChronoCode te dice qué poner en `.env` y dónde conseguirla. Después de conectarlo, menciónalo con `@` en tu petición, por ejemplo `@web-search ¿qué es el protocolo MCP?`.
+/mcp iniciar github
+Después, menciónalo con `@` en tu petición: `@github lista mis repositorios`.
 
-La primera vez, `npx` descarga el paquete y puede tardar más de 20 segundos. Si aparece un tiempo de espera, vuelve a intentarlo.
+**Lectura y escritura:**
+- Las herramientas de **lectura** (listar, buscar, consultar) se ejecutan sin pedir confirmación.
+- Las herramientas de **escritura** (crear, modificar, borrar o enviar algo) siempre muestran el nombre de la herramienta y sus datos, y piden `s` antes de ejecutarse. Con `N`, no se ejecutan.
+
+La primera vez que se inicia un servicio, `npx` puede tardar más de 20 segundos porque descarga el paquete. Si pasa, vuelve a intentarlo.
 
 ## Seguridad
 
