@@ -227,6 +227,17 @@ Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cad
 • /rewind deshace lo que hizo el agente en la sesión actual. Los cambios de sesiones anteriores quedan en el registro, pero no se deshacen con el comando.
 • Los planes gratuitos de los proveedores tienen límites por minuto o por día.
 
+## En los medios
+
+- **UNDERCODE NEWS, 4 de diciembre de 2026.** Presenta ChronoCode 2.0 como un agente de código abierto que lleva el desarrollo asistido por IA a Android a través de Termux, con soporte para varios proveedores (BYOK). Señala como limitación actual que las herramientas MCP que recibe el modelo son de lectura, sin operaciones de escritura. [Leer el artículo](https://undercodenews.com/chronocode-20-brings-an-open-source-ai-coding-agent-to-android-termux-with-mcp-automatic-repairs-and-byok-support-video/)
+- **UNDERCODE NEWS, 11 de diciembre de 2026.** Destaca la verificación de sintaxis automática tras cada archivo, con hasta tres intentos de corrección, el mapeo de proyectos y las skills personalizadas. Lo describe como un paso significativo para hacer de Termux un entorno de desarrollo con IA más capaz. [Leer el artículo](https://undercodenews.com/chronocode-200-just-turned-a-termux-terminal-agent-into-a-more-complete-ai-coding-environment-video/)
+
+## Próximos pasos
+
+- **Operaciones de escritura por MCP.** Hoy el modelo recibe solo herramientas MCP de lectura. Las de escritura se añadirán con confirmación previa, igual que los cambios en tus archivos. No tenemos fecha fija.
+- **Otros lenguajes en la verificación de sintaxis.** Hoy solo Python.
+- **Más proveedores probados con clave real.** Hoy están probados Gemini, Groq, OpenAI y Meta AI.
+
 ## Donaciones
 
 ChronoCode es gratuito. Si te resulta útil, puedes apoyarlo con USDT en la red BEP20:
