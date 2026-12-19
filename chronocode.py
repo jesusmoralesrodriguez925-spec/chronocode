@@ -1764,13 +1764,12 @@ def _esquemas_mcp():
         if srv not in MENCIONES_ACTIVAS:
             continue
         for t in sesion.get("herramientas", []):
-            if (t.get("annotations") or {}).get("readOnlyHint") is not True:
-                continue
+            lectura = (t.get("annotations") or {}).get("readOnlyHint") is True
             params = dict(t.get("inputSchema") or {"type": "object", "properties": {}})
             params.pop("$schema", None)
             out.append({"type": "function", "function": {
                 "name": "mcp__" + srv + "__" + t.get("name", ""),
-                "description": "[MCP " + srv + ", solo lectura] " + (t.get("description") or "")[:600],
+                "description": "[MCP " + srv + (", solo lectura" if lectura else ", escritura: pide confirmación") + "] " + (t.get("description") or "")[:600],
                 "parameters": params}})
     return out
 
@@ -1803,7 +1802,7 @@ def _todos_esquemas():
 
 
 def mcp_leer_tool(nombre_completo, args):
-    """Ejecuta una herramienta MCP de solo lectura. Sin confirmación: no cambia nada."""
+    """Ejecuta una herramienta MCP. Las de lectura van directo; las de escritura piden confirmación."""
     partes = nombre_completo.split("__", 2)
     if len(partes) != 3:
         return "ERROR: nombre MCP inválido."
@@ -1811,12 +1810,17 @@ def mcp_leer_tool(nombre_completo, args):
     sesion = MCP_SESIONES.get(srv)
     if not sesion:
         return "ERROR: el servidor MCP " + srv + " no está en marcha."
-    permitidas = {t.get("name") for t in sesion.get("herramientas", [])
-                  if (t.get("annotations") or {}).get("readOnlyHint") is True}
-    if herramienta not in permitidas:
-        return "BLOQUEADO: " + herramienta + " no es de solo lectura; no se ofrece al modelo."
+    info = next((t for t in sesion.get("herramientas", []) if t.get("name") == herramienta), None)
+    if info is None:
+        return "BLOQUEADO: " + herramienta + " no existe en " + srv + "."
+    lectura = (info.get("annotations") or {}).get("readOnlyHint") is True
+    argumentos = args if isinstance(args, dict) else {}
+    if not lectura:
+        detalle = json.dumps(argumentos, ensure_ascii=False)[:300]
+        if not confirmar("¿Ejecutar " + herramienta + " en " + srv + "? Datos: " + detalle):
+            return "CANCELADO por el usuario: " + herramienta + " no se ejecutó."
     try:
-        texto = sesion["cliente"].llamar(herramienta, args if isinstance(args, dict) else {})
+        texto = sesion["cliente"].llamar(herramienta, argumentos)
     except (OSError, RuntimeError, ValueError) as e:
         return "ERROR en MCP: " + str(e)[:200]
     return texto[:16000]
