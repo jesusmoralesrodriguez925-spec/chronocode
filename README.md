@@ -65,8 +65,8 @@ Requisitos: Termux y conexión a internet.
 pkg install -y python git
 git clone --depth 1 https://github.com/jesusmoralesrodriguez925-spec/chronocode.git
 cd chronocode && bash install.sh
-```
 
+```
 install.sh instala lo que falte (pide confirmación antes de usar pkg), descarga las dependencias y crea el comando chronocode. Luego escribe chronocode para empezar.
 
 La primera vez, ChronoCode te pide tu API Key y la guarda en un archivo .env local, con permisos solo para tu usuario.
