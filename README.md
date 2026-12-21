@@ -52,224 +52,161 @@ Requisitos: Termux y conexión a internet.
 pkg install -y python git
 git clone --depth 1 https://github.com/jesusmoralesrodriguez925-spec/chronocode.git
 cd chronocode && bash install.sh
-install.sh instala lo que falte (pide confirmación antes de usar pkg), descarga las dependencias y crea el comando chronocode. Luego escribe chronocode para empezar.
+```
 
-La primera vez, ChronoCode te pide tu clave de API y la guarda en un archivo .env local, con permisos solo para tu usuario.
+`install.sh` instala lo que falte (pide confirmación antes de usar `pkg`), descarga las dependencias y crea el comando `chronocode`. Luego escribe `chronocode` para empezar.
 
-Primeros pasos
+La primera vez, ChronoCode te pide tu clave de API y la guarda en un archivo `.env` local, con permisos solo para tu usuario.
 
-1. Añade tu clave: /key add GEMINI_API_KEY TU_CLAVE
-2. Revisa los modelos disponibles: /modelo lista gemini
-3. Escribe tu primera petición, por ejemplo: crea un script saludo.py que pida tu nombre
+## Primeros pasos
 
-Cómo funciona
+1. Añade tu clave: `/key add GEMINI_API_KEY TU_CLAVE`
+2. Revisa los modelos disponibles: `/modelo lista gemini`
+3. Escribe tu primera petición, por ejemplo: `crea un script saludo.py que pida tu nombre`
 
-1. Envía tu petición al modelo que elegiste, junto con la memoria y, si existe, el mapa del proyecto.
-2. El modelo decide qué necesita: leer, buscar, crear o editar archivos, o ejecutar un comando.
-3. Lo que cambia algo pide confirmación. Ves el cambio exacto y solo se aplica con tu s. Con N no pasa nada.
-4. Verifica lo que escribe. Cada archivo Python que cambia se revisa al momento (✓ o ✗). Al terminar, se revisan otra vez los archivos modificados.
-5. Corrige si algo falla. Si una prueba o un comando falla, intenta corregir y repetir, hasta 3 veces, siempre con tu confirmación.
-6. Revisa su propia respuesta. Si el texto dice que hizo algo que ninguna herramienta confirmó, ChronoCode lo avisa al final.
-7. Deja registro y se puede deshacer. Cada acción queda anotada con fecha en ~/.chronocode/acciones.log. Con /rewind deshaces la última acción, y con /rewind N las últimas N.
+## Cómo funciona
+
+1. **Envía tu petición** al modelo que elegiste, junto con la memoria y, si existe, el mapa del proyecto.
+2. **El modelo decide qué necesita:** leer, buscar, crear o editar archivos, o ejecutar un comando.
+3. **Lo que cambia algo pide confirmación.** Ves el cambio exacto y solo se aplica con tu `s`. Con `N` no pasa nada.
+4. **Verifica lo que escribe.** Cada archivo Python que cambia se revisa al momento (✓ o ✗). Al terminar, se revisan otra vez los archivos modificados.
+5. **Corrige si algo falla.** Si una prueba o un comando falla, intenta corregir y repetir, hasta 3 veces, siempre con tu confirmación.
+6. **Revisa su propia respuesta.** Si el texto dice que hizo algo que ninguna herramienta confirmó, ChronoCode lo avisa al final.
+7. **Deja registro y se puede deshacer.** Cada acción queda anotada con fecha en `~/.chronocode/acciones.log`. Con `/rewind` deshaces la última acción, y con `/rewind N` las últimas N.
 
 Si un proveedor no responde, ChronoCode pasa al siguiente que tengas configurado y te dice por qué falló el anterior.
 
-Proveedores de IA
+## Proveedores de IA
 
-ChronoCode funciona con tu propia clave. Cada clave se añade con /key add NOMBRE CLAVE, y /modelo lista NOMBRE muestra los modelos disponibles para tu clave.
+ChronoCode funciona con tu propia clave. Cada clave se añade con `/key add NOMBRE CLAVE`, y `/modelo lista NOMBRE` muestra los modelos disponibles para tu clave.
 
-Proveedor
-Logo
-Variable de clave
-Probado con clave real
-Gemini
-<img src="assets/logos/googlegemini.svg" width="28" alt="Gemini">
-GEMINI_API_KEY
-Sí
-Groq
-<img src="assets/logos/groq-original.png" width="48" alt="Groq">
-GROQ_API_KEY
-Sí
-OpenAI
-<img src="assets/logos/openai-oficial.svg" width="28" alt="OpenAI">
-OPENAI_API_KEY
-Sí
-Meta AI
-<img src="assets/logos/meta.svg" width="28" alt="Meta AI">
-LLAMA_API_KEY
-Sí
-Anthropic
-<img src="assets/logos/anthropic-original.png" width="28" alt="Anthropic">
-ANTHROPIC_API_KEY
-Pendiente
-OpenRouter
-<img src="assets/logos/openrouter.svg" width="28" alt="OpenRouter">
-OPENROUTER_API_KEY
-Pendiente
-Mistral AI
-<img src="assets/logos/mistralai.svg" width="28" alt="Mistral AI">
-MISTRAL_API_KEY
-Pendiente
-Perplexity
-<img src="assets/logos/perplexity.svg" width="28" alt="Perplexity">
-PERPLEXITY_API_KEY
-Pendiente
-Grok (xAI)
-<img src="assets/logos/xai-original.png" width="48" alt="Grok (xAI)">
-XAI_API_KEY
-Pendiente
-DeepSeek
-<img src="assets/logos/deepseek.svg" width="28" alt="DeepSeek">
-DEEPSEEK_API_KEY
-Pendiente
-Hugging Face
-<img src="assets/logos/huggingface.svg" width="28" alt="Hugging Face">
-HUGGINGFACE_API_KEY
-Pendiente
+| Proveedor | Logo | Variable de clave | Probado con clave real |
+|---|:---:|---|:---:|
+| Gemini | <img src="assets/logos/googlegemini.svg" width="28" alt="Gemini"> | `GEMINI_API_KEY` | Sí |
+| Groq | <img src="assets/logos/groq-original.png" width="48" alt="Groq"> | `GROQ_API_KEY` | Sí |
+| OpenAI | <img src="assets/logos/openai-oficial.svg" width="28" alt="OpenAI"> | `OPENAI_API_KEY` | Sí |
+| Meta AI | <img src="assets/logos/meta.svg" width="28" alt="Meta AI"> | `LLAMA_API_KEY` | Sí |
+| Anthropic | <img src="assets/logos/anthropic-original.png" width="28" alt="Anthropic"> | `ANTHROPIC_API_KEY` | Pendiente |
+| OpenRouter | <img src="assets/logos/openrouter.svg" width="28" alt="OpenRouter"> | `OPENROUTER_API_KEY` | Pendiente |
+| Mistral AI | <img src="assets/logos/mistralai.svg" width="28" alt="Mistral AI"> | `MISTRAL_API_KEY` | Pendiente |
+| Perplexity | <img src="assets/logos/perplexity.svg" width="28" alt="Perplexity"> | `PERPLEXITY_API_KEY` | Pendiente |
+| Grok (xAI) | <img src="assets/logos/xai-original.png" width="48" alt="Grok (xAI)"> | `XAI_API_KEY` | Pendiente |
+| DeepSeek | <img src="assets/logos/deepseek.svg" width="28" alt="DeepSeek"> | `DEEPSEEK_API_KEY` | Pendiente |
+| Hugging Face | <img src="assets/logos/huggingface.svg" width="28" alt="Hugging Face"> | `HUGGINGFACE_API_KEY` | Pendiente |
 
 Un modelo más grande suele dar mejores resultados, pero gasta más cuota de tu clave.
 
-Comandos
+## Comandos
 
-Escribe / para ver el menú. Los principales:
+Escribe `/` para ver el menú. Los principales:
 
-Comando
-Qué hace
-/key add NOMBRE CLAVE · /key del NOMBRE
-Añade o borra la clave de un proveedor
-/modelo lista PROVEEDOR
-Muestra los modelos disponibles para tu clave
-/rewind [N]
-Deshace el último cambio, o los últimos N de la sesión
-/mcp · /mcp iniciar NOMBRE
-Muestra o conecta los servicios externos
-/memory · /remember TEXTO
-Muestra o guarda lo que el agente recuerda
-/plan TAREA
-Propone un plan sin ejecutar nada
-/mapa
-Mapa de clases y funciones del proyecto
-/skills · /skills nuevo NOMBRE · /skills editar NOMBRE
-Lista, crea o edita skills dentro del chat
-/comando lista · /comando nuevo NOMBRE · /comando borrar NOMBRE
-Gestiona tus comandos personalizados
-/diff
-Muestra los cambios de git
-/file RUTA
-Carga un archivo en la conversación
-/help · /clear · /exit
-Ayuda, borra el chat o sale
+| Comando | Qué hace |
+|---|---|
+| `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra la clave de un proveedor |
+| `/modelo lista PROVEEDOR` | Muestra los modelos disponibles para tu clave |
+| `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
+| `/mcp` · `/mcp iniciar NOMBRE` | Muestra o conecta los servicios externos |
+| `/memory` · `/remember TEXTO` | Muestra o guarda lo que el agente recuerda |
+| `/plan TAREA` | Propone un plan sin ejecutar nada |
+| `/mapa` | Mapa de clases y funciones del proyecto |
+| `/skills` · `/skills nuevo NOMBRE` · `/skills editar NOMBRE` | Lista, crea o edita skills dentro del chat |
+| `/comando lista` · `/comando nuevo NOMBRE` · `/comando borrar NOMBRE` | Gestiona tus comandos personalizados |
+| `/diff` | Muestra los cambios de git |
+| `/file RUTA` | Carga un archivo en la conversación |
+| `/help` · `/clear` · `/exit` | Ayuda, borra el chat o sale |
 
-Los comandos que empiezan con ! se ejecutan directamente en Termux, sin pasar por el modelo: !ls, !git status. Con !cd RUTA cambias la carpeta donde se ejecutan.
+Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`. Con `!cd RUTA` cambias la carpeta donde se ejecutan.
 
-Comandos personalizados y skills
+## Comandos personalizados y skills
 
-Comandos personalizados. Guardas una petición con un nombre y la usas como cualquier otro comando:
+**Comandos personalizados.** Guardas una petición con un nombre y la usas como cualquier otro comando:
 
+```
 /comando nuevo revisar-log
 Descripción: revisa el último log y resume los errores
 Escribe las instrucciones. Cuando termines, escribe FIN en una línea sola.
 Lee registro.log, agrupa los errores por tipo y dime cuál parece el más grave.
 FIN
+```
 
-Después escribes /revisar-log (o /revisar-log app.py para pasar un argumento). Aparece en el menú de / marcado como «(tuyo)». Un comando personalizado no ejecuta código por sí mismo: usa las herramientas y confirmaciones de siempre. Se guardan en ~/.chronocode/comandos.json.
+Después escribes `/revisar-log` (o `/revisar-log app.py` para pasar un argumento). Aparece en el menú de `/` marcado como «(tuyo)». Un comando personalizado no ejecuta código por sí mismo: usa las herramientas y confirmaciones de siempre. Se guardan en `~/.chronocode/comandos.json`.
 
-Skills. Son instrucciones que el agente carga cuando la tarea coincide con su descripción. Se crean dentro del chat con /skills nuevo NOMBRE y terminan con FIN. Son solo texto: nunca ejecutan código.
+**Skills.** Son instrucciones que el agente carga cuando la tarea coincide con su descripción. Se crean dentro del chat con `/skills nuevo NOMBRE` y terminan con `FIN`. Son solo texto: nunca ejecutan código.
 
-Herramientas del agente
+## Herramientas del agente
 
-Herramienta
-Qué hace
-Confirmación
-Leer
-Lee archivos del proyecto
-No
-Crear y editar
-Crea o cambia archivos
-Sí
-Borrar
-Borra archivos dentro del proyecto
-Sí
-Comandos y pruebas
-Ejecuta comandos y pruebas; si fallan, corrige hasta 3 veces
-Sí
-Verificación
-Revisa la sintaxis de los archivos Python que cambian
-No
+| Herramienta | Qué hace | Confirmación |
+|---|---|:---:|
+| Leer | Lee archivos del proyecto | No |
+| Crear y editar | Crea o cambia archivos | Sí |
+| Borrar | Borra archivos dentro del proyecto | Sí |
+| Comandos y pruebas | Ejecuta comandos y pruebas; si fallan, corrige hasta 3 veces | Sí |
+| Verificación | Revisa la sintaxis de los archivos Python que cambian | No |
 
-Servicios MCP
+## Servicios MCP
 
 ChronoCode puede usar herramientas de servicios externos mediante el estándar MCP. Hay tres servicios listos para usar:
 
-Servicio
-Logo
-Para qué sirve
-Qué necesita
-github
-<img src="assets/logos/github.svg" width="24" alt="GitHub">
-Repositorios, issues, pull requests
-Token de GitHub (/mcp token github)
-filesystem
-Leer y gestionar archivos de la carpeta actual
-Nada
-web-search
-Búsqueda en internet con Brave Search
-BRAVE_API_KEY en .env
+| Servicio | Logo | Para qué sirve | Qué necesita |
+|---|:---:|---|---|
+| `github` | <img src="assets/logos/github.svg" width="24" alt="GitHub"> | Repositorios, issues, pull requests | Token de GitHub (`/mcp token github`) |
+| `filesystem` | | Leer y gestionar archivos de la carpeta actual | Nada |
+| `web-search` | | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
 
-Para conectar uno: /mcp iniciar github. Después, menciónalo con @ en tu petición: @github lista mis repositorios.
+Para conectar uno: `/mcp iniciar github`. Después, menciónalo con `@` en tu petición: `@github lista mis repositorios`.
 
-Lectura y escritura. Las herramientas de lectura se ejecutan sin preguntar. Las de escritura (crear, modificar, borrar o enviar algo) muestran su nombre y todos sus datos, y piden s antes de ejecutarse. Con N no se ejecutan.
+**Lectura y escritura.** Las herramientas de lectura se ejecutan sin preguntar. Las de escritura (crear, modificar, borrar o enviar algo) muestran su nombre y todos sus datos, y piden `s` antes de ejecutarse. Con `N` no se ejecutan.
 
-La primera vez que se inicia un servicio, npx puede tardar más de 20 segundos porque descarga el paquete. Si pasa, repite el intento. Las versiones de los paquetes están fijadas para no descargar una versión nueva sin que lo sepas.
+La primera vez que se inicia un servicio, `npx` puede tardar más de 20 segundos porque descarga el paquete. Si pasa, repite el intento. Las versiones de los paquetes están fijadas para no descargar una versión nueva sin que lo sepas.
 
-Seguridad
+## Seguridad
 
-• Carpeta de trabajo: solo escribe y borra dentro de la carpeta desde la que lo abriste. No funciona desde tu carpeta personal.
-• Archivos sensibles: no lee ni escribe .env, .ssh, .git, .netrc, .aws ni .gnupg.
-• Comandos peligrosos: una lista bloquea comandos como rm -rf /, mkfs, sudo o curl | sh.
-• Claves: si tu mensaje parece contener una clave, ChronoCode pregunta antes de enviarlo al modelo, y oculta las claves que aparezcan en los resultados.
-• Confirmación: ningún cambio en archivos ni ninguna escritura en servicios externos se aplica sin tu s.
+- **Carpeta de trabajo:** solo escribe y borra dentro de la carpeta desde la que lo abriste. No funciona desde tu carpeta personal.
+- **Archivos sensibles:** no lee ni escribe `.env`, `.ssh`, `.git`, `.netrc`, `.aws` ni `.gnupg`.
+- **Comandos peligrosos:** una lista bloquea comandos como `rm -rf /`, `mkfs`, `sudo` o `curl | sh`.
+- **Claves:** si tu mensaje parece contener una clave, ChronoCode pregunta antes de enviarlo al modelo, y oculta las claves que aparezcan en los resultados.
+- **Confirmación:** ningún cambio en archivos ni ninguna escritura en servicios externos se aplica sin tu `s`.
 
 Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cada cambio antes de aceptarlo.
 
-Límites conocidos
+## Límites conocidos
 
-• Los modelos pueden equivocarse. Por eso cada cambio pasa por tu confirmación y se puede deshacer.
-• La red móvil puede cortarse. ChronoCode reintenta, pero una tarea larga puede quedar a medias. Repite la petición.
-• Solo funciona en Termux, en Android. No hay versión para Windows, macOS ni Linux de escritorio.
-• La verificación de sintaxis es solo para Python. Otros lenguajes están en desarrollo.
-• /rewind deshace lo que hizo el agente en la sesión actual. Los cambios de sesiones anteriores quedan en el registro, pero no se revierten con el comando.
-• Los planes gratuitos de los proveedores tienen límites por minuto o por día.
+- Los modelos pueden equivocarse. Por eso cada cambio pasa por tu confirmación y se puede deshacer.
+- La red móvil puede cortarse. ChronoCode reintenta, pero una tarea larga puede quedar a medias. Repite la petición.
+- Solo funciona en Termux, en Android. No hay versión para Windows, macOS ni Linux de escritorio.
+- La verificación de sintaxis es solo para Python. Otros lenguajes están en desarrollo.
+- `/rewind` deshace lo que hizo el agente en la sesión actual. Los cambios de sesiones anteriores quedan en el registro, pero no se revierten con el comando.
+- Los planes gratuitos de los proveedores tienen límites por minuto o por día.
 
-En los medios
+## En los medios
 
-• UNDERCODE NEWS, 4 de diciembre de 2026. Presenta ChronoCode 2.0 como un agente de código abierto que lleva el desarrollo asistido por IA a Android a través de Termux, con soporte para varios proveedores (BYOK). Señala como limitación actual que las herramientas MCP que recibe el modelo eran de lectura. Leer el artículo
-• UNDERCODE NEWS, 11 de diciembre de 2026. Destaca la verificación de sintaxis automática tras cada archivo, con hasta tres intentos de corrección, el mapeo de proyectos y las skills personalizadas. Lo describe como un paso significativo para hacer de Termux un entorno de desarrollo con IA más capaz. Leer el artículo
+- **UNDERCODE NEWS, 4 de diciembre de 2026.** Presenta ChronoCode 2.0 como un agente de código abierto que lleva el desarrollo asistido por IA a Android a través de Termux, con soporte para varios proveedores (BYOK). Señala como limitación que las herramientas MCP que recibía el modelo eran de lectura. [Leer el artículo](https://undercodenews.com/chronocode-20-brings-an-open-source-ai-coding-agent-to-android-termux-with-mcp-automatic-repairs-and-byok-support-video/)
+- **UNDERCODE NEWS, 11 de diciembre de 2026.** Destaca la verificación de sintaxis automática tras cada archivo, con hasta tres intentos de corrección, el mapeo de proyectos y las skills personalizadas. Lo describe como un paso significativo para hacer de Termux un entorno de desarrollo con IA más capaz. [Leer el artículo](https://undercodenews.com/chronocode-200-just-turned-a-termux-terminal-agent-into-a-more-complete-ai-coding-environment-video/)
 
-Próximos pasos
+## Próximos pasos
 
-• Otros lenguajes en la verificación de sintaxis. Hoy solo Python.
-• Más proveedores probados con clave real. Hoy están probados Gemini, Groq, OpenAI y Meta AI.
-• Más servicios MCP. Hoy son GitHub, filesystem y búsqueda web.
+- Otros lenguajes en la verificación de sintaxis. Hoy solo Python.
+- Más proveedores probados con clave real. Hoy están probados Gemini, Groq, OpenAI y Meta AI.
+- Más servicios MCP. Hoy son GitHub, filesystem y búsqueda web.
 
-Contribuir
+## Contribuir
 
-Las contribuciones son bienvenidas: lee primero CONTRIBUTING.md y el acuerdo de colaborador (CLA), que el bot te pedirá firmar en tu primer Pull Request.
+Las contribuciones son bienvenidas. Lee primero [CONTRIBUTING.md](CONTRIBUTING.md) y el [acuerdo de colaborador (CLA)](CLA.md), que el bot te pedirá firmar en tu primer Pull Request.
 
-Contacto
+## Contacto
 
-• Novedades y capturas: canal de Telegram
-• Consultas directas: @Jes_Dev
-• Problemas y sugerencias: GitHub Issues
+- Novedades y capturas: [canal de Telegram](https://t.me/chronocode_dv)
+- Consultas directas: [@Jes_Dev](https://t.me/Jes_Dev)
+- Problemas y sugerencias: [GitHub Issues](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues)
 
-Donaciones
+## Donaciones
 
 ChronoCode es gratuito. Si te resulta útil, puedes apoyarlo con USDT en la red BEP20:
 
-0xe10D30B2914B49d28C8a4BE47e10D9FF61dbeE83
+`0xe10D30B2914B49d28C8a4BE47e10D9FF61dbeE83`
 
 Envía solo USDT por BEP20. Otras redes pueden provocar la pérdida de los fondos.
 
-Licencia
+## Licencia
 
-Distribuido bajo licencia MIT.
+Distribuido bajo licencia [MIT](LICENSE).
