@@ -11,10 +11,10 @@ Un agente de programación para Termux (Android). No reemplaza a tu PC; te ayuda
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Termux](https://img.shields.io/badge/Termux-Android-22c55e?style=flat-square&logo=android&logoColor=white)](#instalación)
 
-<a href="https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/"><img src="assets/logos/chronocode.svg" alt="Web" width="28"> <b>Web</b></a> &nbsp;·&nbsp;
-<a href="https://t.me/chronocode_dv"><img src="assets/logos/telegram.svg" alt="Telegram" width="28"> <b>Telegram</b></a> &nbsp;·&nbsp;
-<a href="https://x.com/chronocodedv"><img src="assets/logos/x.svg" alt="X" width="28"> <b>X</b></a> &nbsp;·&nbsp;
-<a href="https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues"><img src="assets/logos/github.svg" alt="GitHub" width="28"> <b>Reportar un problema</b></a>
+<a href="https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/"><b>Web</b></a> &nbsp;·&nbsp;
+<a href="https://t.me/chronocode_dv"><b>Telegram</b></a> &nbsp;·&nbsp;
+<a href="https://x.com/chronocodedv"><b>X</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues"><b>Reportar un problema</b></a>
 
 </div>
 
@@ -150,8 +150,8 @@ ChronoCode puede usar herramientas de servicios externos mediante el estándar M
 | Servicio | Logo | Para qué sirve | Qué necesita |
 |---|:---:|---|---|
 | `github` | <img src="assets/logos/github.svg" width="24" alt="GitHub"> | Repositorios, issues, pull requests | Token de GitHub (`/mcp token github`) |
-| `filesystem` | | Leer y gestionar archivos de la carpeta actual | Nada |
-| `web-search` | | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
+| `filesystem` | <img src="assets/logos/filesystem.svg" width="24" alt="Filesystem"> | Leer y gestionar archivos de la carpeta actual | Nada |
+| `web-search` | <img src="assets/logos/web-search.svg" width="24" alt="Búsqueda web"> | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
 
 Para conectar uno: `/mcp iniciar github`. Después, menciónalo con `@` en tu petición: `@github lista mis repositorios`.
 
