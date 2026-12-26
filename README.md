@@ -143,21 +143,25 @@ Después escribes `/revisar-log` (o `/revisar-log app.py` para pasar un argument
 | Comandos y pruebas | Ejecuta comandos y pruebas; si fallan, corrige hasta 3 veces | Sí |
 | Verificación | Revisa la sintaxis de los archivos Python que cambian | No |
 
-## Servicios MCP
+## Servicios MCP de lectura y escritura
 
-ChronoCode puede usar herramientas de servicios externos mediante el estándar MCP. Hay tres servicios listos para usar:
+ChronoCode conecta servicios externos mediante el estándar MCP. Los servicios pueden **leer y escribir**:
 
-| Servicio | Logo | Para qué sirve | Qué necesita |
+- **Lectura** (listar, buscar, consultar): se ejecuta directamente, sin preguntar.
+- **Escritura** (crear, modificar, borrar o enviar algo): ChronoCode muestra el nombre de la acción y todos sus datos, y se ejecuta **solo si respondes `s`**. Con `N` no pasa nada.
+
+| Servicio | Logo | Lectura y escritura | Qué necesita |
 |---|:---:|---|---|
 | `github` | <img src="assets/logos/github.svg" width="24" alt="GitHub"> | Repositorios, issues, pull requests | Token de GitHub (`/mcp token github`) |
-| `filesystem` | <img src="assets/logos/filesystem.svg" width="24" alt="Filesystem"> | Leer y gestionar archivos de la carpeta actual | Nada |
+| `filesystem` | <img src="assets/logos/filesystem.svg" width="24" alt="Filesystem"> | Leer y escribir archivos de la carpeta actual | Nada |
 | `web-search` | <img src="assets/logos/web-search.svg" width="24" alt="Búsqueda web"> | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
 
-Para conectar uno: `/mcp iniciar github`. Después, menciónalo con `@` en tu petición: `@github lista mis repositorios`.
+Para conectar uno: `/mcp iniciar github`. Después, menciónalo con `@` en tu petición:
 
-**Lectura y escritura.** Las herramientas de lectura se ejecutan sin preguntar. Las de escritura (crear, modificar, borrar o enviar algo) muestran su nombre y todos sus datos, y piden `s` antes de ejecutarse. Con `N` no se ejecutan.
+- `@github lista mis repositorios` (lectura, sin confirmación)
+- `@github crea un issue de prueba en chronocode` (escritura, pide tu `s`)
 
-La primera vez que se inicia un servicio, `npx` puede tardar más de 20 segundos porque descarga el paquete. Si pasa, repite el intento. Las versiones de los paquetes están fijadas para no descargar una versión nueva sin que lo sepas.
+La primera vez que se inicia un servicio, `npx` puede tardar más de 20 segundos. Si pasa, repite el intento. Las versiones de los paquetes están fijadas para no descargar una versión nueva sin que lo sepas.
 
 ## Seguridad
 
@@ -187,7 +191,7 @@ Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cad
 
 - Otros lenguajes en la verificación de sintaxis. Hoy solo Python.
 - Más proveedores probados con clave real. Hoy están probados Gemini, Groq, OpenAI y Meta AI.
-- Más servicios MCP. Hoy son GitHub, filesystem y búsqueda web.
+- Más servicios MCP de lectura y escritura. Hoy son GitHub, filesystem y búsqueda web.
 
 ## Contribuir
 
