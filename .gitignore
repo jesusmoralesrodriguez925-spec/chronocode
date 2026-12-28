@@ -5,3 +5,5 @@ __pycache__/
 tui.py
 *.bak
 .chronocode_mapa.json
+benchmark/*_salida.txt
+benchmark/resultados.csv
