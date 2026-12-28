@@ -1,0 +1,28 @@
+→ Read
+  → Edit
+╭─ Editar: a.py ─────────────────────────────────────────────────────────────╮
+│ - precio = 3                                                               │
+│ print(precio)                                                              │
+│ + total = 3                                                                │
+│ print(total)                                                               │
+╰────────────────────────────────────────────────────────────────────────────╯
+¿Aplicar el cambio en a.py? s
+  ✓ Verificación de sintaxis: OK
+  → Edit
+╭─ Editar: b.py ─────────────────────────────────────────────────────────────╮
+│ - from a import precio                                                     │
+│ print(precio * 2)                                                          │
+│ + from a import total                                                      │
+│ print(total * 2)                                                           │
+╰────────────────────────────────────────────────────────────────────────────╯
+¿Aplicar el cambio en b.py? s
+  ✓ Verificación de sintaxis: OK
+  → TodoWrite
+╭────────────────── Lista de tareas ──────────────────╮
+│  Leer y renombrar variable precio por total en a.py │
+│  Leer y renombrar variable precio por total en b.py │
+╰─────────────────────────────────────────────────────╯
+Verificación final de archivos Python tocados:
+  ✓ a.py: OK
+  ✓ b.py: OK
+He renombrado con éxito la variable `precio` por `total` en los archivos `a.py` y `b.py`.

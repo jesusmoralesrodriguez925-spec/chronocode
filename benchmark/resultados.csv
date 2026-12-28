@@ -1,0 +1,26 @@
+tarea,exito,segundos,tokens_entrada,tokens_salida,peticiones,error,intento
+T1_sintaxis,si,159.7,4648,102,3,codigo 0,1
+T1_sintaxis,si,23.0,6286,105,4,codigo 0,2
+T1_sintaxis,si,17.9,6286,105,4,codigo 0,3
+T1_sintaxis,si,16.1,6286,102,4,codigo 0,4
+T1_sintaxis,si,14.3,4636,92,3,codigo 0,5
+T2_log,si,18.3,9811,176,6,codigo 0,1
+T2_log,si,20.1,9805,176,6,codigo 0,2
+T2_log,si,26.7,9781,163,6,codigo 0,3
+T2_log,proveedor,8.6,3051,63,2,codigo 0,4
+T2_log,si,10.8,4638,66,3,codigo 0,5
+T3_script,si,11.3,3082,148,2,codigo 0,1
+T3_script,si,11.9,3082,146,2,codigo 0,2
+T3_script,si,8.5,3122,132,2,codigo 0,3
+T3_script,si,16.1,3125,232,2,codigo 0,4
+T3_script,si,13.6,3134,250,2,codigo 0,5
+T4_renombrar,si,26.6,8384,276,5,codigo 0,1
+T4_renombrar,si,15.9,8292,236,5,codigo 0,2
+T4_renombrar,si,17.6,8392,278,5,codigo 0,3
+T4_renombrar,si,28.3,11777,293,7,codigo 0,4
+T4_renombrar,si,22.4,8402,282,5,codigo 0,5
+T5_csv,si,20.7,6256,190,4,codigo 0,1
+T5_csv,si,18.3,8120,263,5,codigo 0,2
+T5_csv,si,18.3,6262,195,4,codigo 0,3
+T5_csv,si,22.3,6256,182,4,codigo 0,4
+T5_csv,si,14.8,6238,129,4,codigo 0,5

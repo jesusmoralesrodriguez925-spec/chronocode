@@ -1,0 +1,11 @@
+  → Read
+  → Edit
+╭─ Editar: calc.py ──────────────────────────────────────────────────────────╮
+│ - def suma(a, b)                                                           │
+│ + def suma(a, b):                                                          │
+╰────────────────────────────────────────────────────────────────────────────╯
+¿Aplicar el cambio en calc.py? s
+  ✓ Verificación de sintaxis: OK
+Verificación final de archivos Python tocados:
+  ✓ calc.py: OK
+He corregido el error de sintaxis en `calc.py` añadiendo los dos puntos faltantes al final de la definición de la función `suma`.

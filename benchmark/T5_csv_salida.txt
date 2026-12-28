@@ -1,0 +1,18 @@
+  → Glob
+  → Read
+  → Write
+╭─ Escribir: datos.json ─────────────────────────────────────────────────────╮
+│    1 [                                                                     │
+│    2   {                                                                   │
+│    3     "nombre": "ana",                                                  │
+│    4     "edad": 31                                                        │
+│    5   },                                                                  │
+│    6   {                                                                   │
+│    7     "nombre": "luis",                                                 │
+│    8     "edad": 40                                                        │
+│    9   }                                                                   │
+│   10 ]                                                                     │
+│   11                                                                       │
+╰────────────────────────────────────────────────────────────────────────────╯
+¿Guardar datos.json? s
+He leído el archivo `datos.csv` y creado exitosamente `datos.json` con la lista de objetos solicitada.

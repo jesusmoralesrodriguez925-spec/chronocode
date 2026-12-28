@@ -211,7 +211,12 @@ ESTADO_SPINNER = {"activo": None}
 
 
 def confirmar(pregunta):
-    """Pregunta s/N. Pausa el spinner para que no tape la respuesta."""
+    """Pregunta s/N. Pausa el spinner para que no tape la respuesta.
+    Solo el benchmark define CHRONO_RESPUESTA_AUTO; en el chat normal siempre se pregunta."""
+    auto = os.environ.get("CHRONO_RESPUESTA_AUTO", "").strip()
+    if auto in ("s", "N"):
+        print(pregunta + " " + auto)
+        return auto == "s"
     spinner = ESTADO_SPINNER["activo"]
     if spinner is not None:
         spinner.stop()
@@ -869,7 +874,78 @@ def _post_con_reintentos(url, **kwargs):
     return ultimo
 
 
+USO_FILE = Path.home() / ".chronocode" / "uso.jsonl"
+TOKENS_SESION = {"entrada": 0, "salida": 0}
+
+
+CONFIG_FILE = Path.home() / ".chronocode" / "config.json"
+
+
+def leer_limite():
+    try:
+        return int(json.loads(CONFIG_FILE.read_text(encoding="utf-8")).get("limite_tokens_sesion", 0))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return 0
+
+
+def guardar_limite(n):
+    datos = {}
+    try:
+        datos = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        pass
+    datos["limite_tokens_sesion"] = int(n)
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def limite_superado():
+    lim = leer_limite()
+    return lim > 0 and (TOKENS_SESION["entrada"] + TOKENS_SESION["salida"]) >= lim
+
+
+def registrar_uso(prov, entrada, salida):
+    """Guarda el consumo de una petición en un registro local. No se muestra en pantalla."""
+    try:
+        entrada = int(entrada or 0)
+        salida = int(salida or 0)
+    except (TypeError, ValueError):
+        return
+    TOKENS_SESION["entrada"] += entrada
+    TOKENS_SESION["salida"] += salida
+    try:
+        USO_FILE.parent.mkdir(parents=True, exist_ok=True)
+        linea = {"fecha": time.strftime("%Y-%m-%d %H:%M:%S"),
+                 "proveedor": prov.get("nombre", prov.get("tipo", "?")),
+                 "modelo": prov.get("modelo"), "entrada": entrada, "salida": salida}
+        with open(USO_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(linea, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def explicar_error_proveedor(prov, r):
+    """Convierte un código HTTP en una frase con el paso siguiente. Mantiene el detalle técnico al final."""
+    nombre = prov.get("nombre", prov.get("tipo", "el proveedor"))
+    detalle = r.text[:150].replace("\n", " ")
+    if r.status_code in (401, 403):
+        consejo = ("la clave de " + nombre + " no es válida o no tiene permiso. Revísala con /key o "
+                   "genera una nueva en el panel de " + nombre + ".")
+    elif r.status_code == 404:
+        consejo = ("el modelo " + str(prov.get("modelo")) + " no existe para tu cuenta. "
+                   "Lista los disponibles con /modelo lista y cambia el modelo.")
+    elif r.status_code == 429:
+        consejo = ("llegaste al límite de peticiones de " + nombre + ". Espera un minuto o revisa tu cuota.")
+    elif r.status_code >= 500:
+        consejo = nombre + " tiene problemas en este momento. Inténtalo de nuevo en unos minutos."
+    else:
+        consejo = "el proveedor respondió con un error. Inténtalo de nuevo o cambia de modelo."
+    return "No se pudo completar la petición: " + consejo + " (HTTP " + str(r.status_code) + ": " + detalle + ")"
+
+
 def llamar_modelo(prov, mensajes):
+    if limite_superado():
+        raise RuntimeError("Límite de tokens de la sesión alcanzado. Sube el límite con /tokens limite N o quítalo con /tokens limite 0.")
     """Devuelve el mensaje del asistente con el mismo formato para todos los proveedores."""
     if prov.get("tipo") == "anthropic":
         return _llamar_anthropic(prov, mensajes)
@@ -920,8 +996,11 @@ def _llamar_anthropic(prov, mensajes):
                "messages": msgs, **({} if ESTADO_PLAN["sin_herramientas"] else {"tools": herramientas})}
     r = _post_con_reintentos(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
     if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
-    bloques = r.json().get("content", [])
+        raise RuntimeError(explicar_error_proveedor(prov, r))
+    datos = r.json()
+    uso = datos.get("usage") or {}
+    registrar_uso(prov, uso.get("input_tokens"), uso.get("output_tokens"))
+    bloques = datos.get("content", [])
     texto = "".join(b.get("text", "") for b in bloques if b.get("type") == "text")
     llamadas = [{"id": b["id"], "type": "function",
                  "function": {"name": b["name"], "arguments": json.dumps(b.get("input") or {})}}
@@ -938,8 +1017,11 @@ def llamar_modelo_openai(prov, mensajes):
         payload["tool_choice"] = "auto"
     r = _post_con_reintentos(prov["url"], headers=headers, json=payload, timeout=TIMEOUT)
     if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:150]}")
-    return r.json()["choices"][0]["message"]
+        raise RuntimeError(explicar_error_proveedor(prov, r))
+    datos = r.json()
+    uso = datos.get("usage") or {}
+    registrar_uso(prov, uso.get("prompt_tokens"), uso.get("completion_tokens"))
+    return datos["choices"][0]["message"]
 
 
 PATRONES_SECRETOS = [
@@ -1134,6 +1216,7 @@ COMANDOS = [
     ("/key", "Añade o borra la clave de un proveedor"),
     ("/modelo", "Lista los modelos de un proveedor: /modelo lista PROVEEDOR"),
     ("/rewind", "Deshace el último cambio (o los últimos N)"),
+    ("/tokens", "Consumo de tokens. Con «limite N» fija un tope por sesión"),
     ("/mcp", "Usa el servicio MCP soportado (GitHub)"),
     ("/memory", "Muestra tu memoria"),
     ("/remember", "Guarda algo en tu memoria"),
@@ -2190,6 +2273,24 @@ def manejar_comando(linea, historial):
         except (OSError, subprocess.SubprocessError):
             print("Ábrela en el navegador con ese enlace.")
         return True
+    if cmd == "/tokens":
+        partes = arg.split()
+        if partes and partes[0] == "limite":
+            try:
+                n = int(partes[1])
+                if n < 0:
+                    raise ValueError
+            except (IndexError, ValueError):
+                print("Uso: /tokens limite N  (0 para quitar el límite)")
+                return True
+            guardar_limite(n)
+            print("Límite de sesión: " + (str(n) + " tokens." if n else "sin límite."))
+            return True
+        mostrar_tokens()
+        lim = leer_limite()
+        if lim:
+            print(f"Límite configurado: {lim} tokens por sesión.")
+        return True
     if cmd == "/mcp":
         sub = arg.split(maxsplit=1)
         if not sub:
@@ -2308,8 +2409,18 @@ def _prompt_dinamico():
     return [("class:normal", "> ")]
 
 
+def _barra_tokens():
+    total = TOKENS_SESION["entrada"] + TOKENS_SESION["salida"]
+    lim = leer_limite()
+    texto = f" Tokens sesión: {total}"
+    if lim:
+        texto += f" / límite {lim}"
+    return texto
+
+
 _sesion = PromptSession(completer=ComandosCompleter(), complete_while_typing=True,
-                        key_bindings=_teclas_menu(), style=ESTILO_PROMPT)
+                        key_bindings=_teclas_menu(), style=ESTILO_PROMPT,
+                        bottom_toolbar=_barra_tokens)
 _sesion.default_buffer.on_text_changed += lambda _: ULTIMO_CAMBIO.update(t=time.monotonic())
 
 
@@ -2391,7 +2502,45 @@ def _configuracion_inicial():
         print(f"Clave de {prov['nombre']} guardada en .env. Listo.")
 
 
+def mostrar_tokens():
+    """Consumo de la sesión y total guardado, por proveedor. Lee ~/.chronocode/uso.jsonl."""
+    print(f"Esta sesión: {TOKENS_SESION['entrada']} tokens de entrada, {TOKENS_SESION['salida']} de salida.")
+    if not USO_FILE.exists():
+        print("Todavía no hay consumo guardado.")
+        return
+    totales = {}
+    try:
+        with open(USO_FILE, encoding="utf-8") as f:
+            for linea in f:
+                try:
+                    d = json.loads(linea)
+                except json.JSONDecodeError:
+                    continue
+                t = totales.setdefault(d.get("proveedor", "?"), [0, 0, 0])
+                t[0] += int(d.get("entrada", 0)); t[1] += int(d.get("salida", 0)); t[2] += 1
+    except OSError:
+        print("No se pudo leer el registro de consumo.")
+        return
+    if not totales:
+        print("Todavía no hay consumo guardado.")
+        return
+    print("Total guardado, por proveedor:")
+    for prov, (ent, sal, n) in sorted(totales.items()):
+        print(f"  {prov:<12} {n:>4} peticiones   {ent:>10} entrada   {sal:>8} salida")
+
+
 def main():
+    import sys as _sys
+    if len(_sys.argv) >= 3 and _sys.argv[1] == "-p":
+        _configuracion_inicial()
+        historial = []
+        historial.append({"role": "user", "content": " ".join(_sys.argv[2:])})
+        try:
+            r = responder(historial)
+            print(r.get("content", "") if isinstance(r, dict) else r)
+        except Exception as e:
+            print("ERROR: " + str(e))
+        return
     _configuracion_inicial()
     nombres = " > ".join(p["nombre"] for p in proveedores_activos()) or "ninguno"
     mostrar_banner(nombres)
