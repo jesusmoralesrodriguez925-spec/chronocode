@@ -111,6 +111,7 @@ Escribe `/` para ver el menú. Los principales:
 | `/mapa` | Mapa de clases y funciones del proyecto |
 | `/skills` · `/skills nuevo NOMBRE` · `/skills editar NOMBRE` | Lista, crea o edita skills dentro del chat |
 | `/comando lista` · `/comando nuevo NOMBRE` · `/comando borrar NOMBRE` | Gestiona tus comandos personalizados |
+| `/tokens` · `/tokens limite N` | Consumo de tokens y tope por sesión |
 | `/diff` | Muestra los cambios de git |
 | `/file RUTA` | Carga un archivo en la conversación |
 | `/help` · `/clear` · `/exit` | Ayuda, borra el chat o sale |
@@ -172,6 +173,46 @@ La primera vez que se inicia un servicio, `npx` puede tardar más de 20 segundos
 - **Confirmación:** ningún cambio en archivos ni ninguna escritura en servicios externos se aplica sin tu `s`.
 
 Estas protecciones reducen el riesgo, pero no reemplazan tu criterio: revisa cada cambio antes de aceptarlo.
+
+## Consumo de tokens
+
+ChronoCode registra el consumo real de cada petición que devuelve el proveedor, en `~/.chronocode/uso.jsonl`. No se envía a ningún servidor.
+
+- **`/tokens`** muestra el consumo de la sesión actual y el total guardado, por proveedor.
+- **`/tokens limite N`** fija un tope de tokens por sesión. Al superarlo, la siguiente petición se bloquea con un aviso. `/tokens limite 0` lo quita.
+- La barra inferior muestra el contador de la sesión, y se actualiza al terminar cada petición.
+
+El límite se comprueba después de cada respuesta: una petición en curso siempre termina.
+
+## Modo no interactivo
+
+Para una sola petición, sin entrar al chat:
+
+```bash
+chronocode -p "lee chronocode.py y dime cuántas funciones tiene"
+```
+
+Las confirmaciones de cambios siguen pidiendo tu `s`. Solo el benchmark responde automáticamente, con una variable de entorno que existe únicamente durante su ejecución.
+
+## Benchmark reproducible
+
+`benchmark/benchmark.py` ejecuta 5 tareas típicas de Termux, cada una 5 veces, en carpetas temporales:
+
+| Tarea | Qué pide |
+|---|---|
+| T1 sintaxis | Corregir un error de sintaxis en una función |
+| T2 log | Contar errores en un log y guardar el número |
+| T3 script | Crear un script que sume dos números |
+| T4 renombrar | Renombrar una variable en dos archivos |
+| T5 csv | Convertir un CSV a JSON |
+
+Cada tarea tiene una comprobación automática, así que el acierto no depende de opiniones. El resultado se guarda en `benchmark/resultados.csv`, y los fallos se separan en dos tipos: del agente o de proveedor (cuota o conexión).
+
+```bash
+python3 benchmark/benchmark.py
+```
+
+Consume cuota del proveedor: unas 25 ejecuciones de 4 000 a 12 000 tokens de entrada cada una.
 
 ## Límites conocidos
 
