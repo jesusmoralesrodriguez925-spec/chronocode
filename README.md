@@ -134,6 +134,10 @@ Después escribes `/revisar-log` (o `/revisar-log app.py` para pasar un argument
 
 **Skills.** Son instrucciones que el agente carga cuando la tarea coincide con su descripción. Se crean dentro del chat con `/skills nuevo NOMBRE` y terminan con `FIN`. Son solo texto: nunca ejecutan código.
 
+**Importar skills desde YouSkills.** Descarga un skill en formato `.md` o `.txt` desde la [app YouSkills](https://youskills.ai.studio) y guárdalo en tu carpeta de descargas. Después, en ChronoCode:
+/skills importar ~/storage/downloads/revisar-log-android.md
+ChronoCode muestra el nombre, la descripción y el contenido completo, y pide tu `s` antes de guardarlo. Con `N`, no se guarda nada. Los skills importados se usan igual que los creados con `/skills nuevo`.
+
 ## Herramientas del agente
 
 | Herramienta | Qué hace | Confirmación |
