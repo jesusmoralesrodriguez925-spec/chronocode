@@ -212,6 +212,18 @@ Cada tarea tiene una comprobación automática, así que el acierto no depende d
 python3 benchmark/benchmark.py
 ```
 
+**Resultado de referencia** (diciembre de 2026, proveedor Gemini, 5 tareas × 5 repeticiones):
+
+| Tarea | Aciertos | Fallos del agente |
+|---|:---:|:---:|
+| T1 sintaxis | 5/5 | 0 |
+| T2 log | 4/5 | 0 |
+| T3 script | 5/5 | 0 |
+| T4 renombrar | 5/5 | 0 |
+| T5 csv | 5/5 | 0 |
+
+**Total: 24 de 25 aciertos.** El único fallo fue de proveedor (cuota), no del agente. Es una sola ejecución con un solo proveedor: los resultados cambian con el modelo y la fecha. Repítelo en tu teléfono para comprobarlo.
+
 Consume cuota del proveedor: unas 25 ejecuciones de 4 000 a 12 000 tokens de entrada cada una.
 
 ## Límites conocidos
