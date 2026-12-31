@@ -120,16 +120,12 @@ def marcar_bloques_sin_lenguaje(texto):
     texto = re.sub(r"^```text[ \t]*$", "```", texto, flags=re.M)
 
     def reemplazo(m):
-        codigo = m.group(1)
-        lenguaje = m.group(0).split("\n", 1)[0][3:].strip()
+        lenguaje, codigo = m.group(1), m.group(2)
         if lenguaje in ("", "text"):
             lenguaje = detectar_lenguaje(codigo)
         return "```" + lenguaje + "\n" + codigo + "```"
 
-    texto = re.sub(r"```([\w+-]*)[ \t]*\n(.*?)```", lambda m: reemplazo(
-        type("M", (), {"group": lambda self, i: (m.group(0) if i == 0 else (m.group(2) if i == 1 else m.group(1)))})()
-    ), texto, flags=re.S)
-    return texto
+    return re.sub(r"```([\w+-]*)[ \t]*\n(.*?)```", reemplazo, texto, flags=re.S)
 
 
 def lenguaje_de(path):
@@ -146,6 +142,7 @@ AVISO_LENTO = 30   # a partir de estos segundos se avisa que sigue trabajando
 PROHIBIDOS = [
     r"rm\s+-[a-z]*r[a-z]*f?\s+/(\s|$|\*)", r"\bmkfs", r"\bdd\s+if=", r"\bshutdown\b", r"\breboot\b",
     r"\bsudo\b", r"chmod\s+-R\s+777\s+/", r":\(\)\s*\{", r"(curl|wget)[^|]*\|\s*(sh|bash)",
+    r"\brm\s+-[a-z]*r[a-z]*f?\s+(~|\$HOME)", r">\s*/dev/(sd|block|mmcblk)", r"\bchown\s+-R\s+/",
 ]
 # Peticiones que el agente no debe ayudar a cumplir
 TEMAS_NO_PERMITIDOS = (
@@ -707,6 +704,7 @@ def Instalar(paquete):
 
 
 def run_tests():
+    """Detecta y ejecuta las pruebas del proyecto."""
     problemas = analisis_estatico(".")
     if problemas:
         console.print(Text(f"Análisis previo: {len(problemas)} error(es) de sintaxis", style="yellow"))
@@ -714,7 +712,6 @@ def run_tests():
             console.print(Text("  " + linea, style="yellow"))
     aviso = ("Análisis previo: " + str(len(problemas)) + " error(es) de sintaxis:\n"
              + "\n".join(problemas[:20]) + "\n\n") if problemas else ""
-    """Detecta y ejecuta las pruebas del proyecto."""
     if Path("package.json").is_file() and '"test"' in Path("package.json").read_text(encoding="utf-8"):
         return aviso + run_command("npm test")
     if any(Path(".").glob("test_*.py")) or Path("tests").is_dir():
@@ -765,9 +762,9 @@ def Grep(pattern, path="."):
 
 
 def ejecutar_directo(cmd):
+    """Comando escrito por el usuario con !: sin modelo y sin pedir confirmación, pero con denylist."""
     if es_interactivo(cmd):
         return 'BLOQUEADO: comando interactivo. Usa un archivo, por ejemplo: python3 archivo.py'
-    """Comando escrito por el usuario con !: sin modelo y sin pedir confirmación, pero con denylist."""
     motivo = es_prohibido(cmd)
     if motivo:
         return f"BLOQUEADO: {motivo}"
@@ -978,8 +975,6 @@ def explicar_error_proveedor(prov, r):
 
 
 def llamar_modelo(prov, mensajes):
-    if limite_superado():
-        raise RuntimeError("Límite de tokens de la sesión alcanzado. Sube el límite con /tokens limite N o quítalo con /tokens limite 0.")
     """Devuelve el mensaje del asistente con el mismo formato para todos los proveedores."""
     if prov.get("tipo") == "anthropic":
         return _llamar_anthropic(prov, mensajes)
@@ -1167,6 +1162,9 @@ def responder(historial):
     provs = proveedores_activos()
     if not provs:
         return "No hay ninguna API Key en .env (por ejemplo GROQ_API_KEY=...)."
+    if limite_superado():
+        return ("Límite de tokens de la sesión alcanzado. Sube el límite con /tokens limite N "
+                "o quítalo con /tokens limite 0.")
     recientes = historial[-MAX_MENSAJES_ENVIO:]
     while recientes and recientes[0]["role"] != "user":
         recientes = recientes[1:]
