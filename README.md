@@ -5,7 +5,7 @@
 # ChronoCode
 
 **El copiloto de IA para tu bolsillo.**
-Un agente de programación para Termux (Android). No reemplaza a tu PC; te ayuda cuando no la tienes a mano.
+ChronoCode es un agente de programación de bolsillo: funciona en tu teléfono con Termux, usa tu propia clave de IA y te pide confirmación antes de tocar tus archivos. No reemplaza a tu PC; te ayuda cuando no la tienes a mano.
 
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
