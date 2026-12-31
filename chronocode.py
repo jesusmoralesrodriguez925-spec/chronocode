@@ -1439,6 +1439,7 @@ COMANDOS = [
     ("/comando", "Crea y usa tus comandos personalizados: /comando nuevo NOMBRE"),
     ("/products", "Abre la tienda de stickers de ChronoCode"),
     ("/skills importar", "Importa un skill .md o .txt desde tu carpeta de descargas"),
+    ("/skills borrar", "Borra un skill por su nombre (pide confirmación)"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE)"),
     ("/diff", "Muestra los cambios de git"),
     ("/file", "Carga un archivo en la conversación"),
@@ -2435,6 +2436,13 @@ def manejar_comando(linea, historial):
         print("Uso: /comando lista | /comando nuevo NOMBRE | /comando borrar NOMBRE")
         return True
     if cmd == "/skills":
+        if arg.startswith("borrar "):
+            nombre = arg[len("borrar "):].strip()
+            if not NOMBRE_VALIDO.fullmatch(nombre):
+                print("Indica el nombre del skill. Ejemplo: /skills borrar revisar-log")
+                return True
+            print(BorrarSkill(nombre))
+            return True
         if arg.startswith("importar "):
             print(skill_importar(arg[len("importar "):]))
             return True
