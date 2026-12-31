@@ -239,7 +239,9 @@ def explicar_error(texto):
         return "La conexión tardó demasiado. Revisa tu red e inténtalo de nuevo."
     if "connection" in t or "max retries" in t or "name or service" in t or "resolve" in t or "unreachable" in t:
         return "Sin conexión a internet o al proveedor. Revisa tu red e inténtalo de nuevo."
-    return "Hubo un problema al hablar con el proveedor. Inténtalo de nuevo."
+    codigo = re.search(r"HTTP (\d{3})", str(texto))
+    return "Hubo un problema al hablar con el proveedor" + (" (HTTP " + codigo.group(1) + ")" if codigo else "") + \
+        ". Inténtalo de nuevo."
 
 
 def _leer_si_no(pregunta):
@@ -884,8 +886,53 @@ def proveedores_activos():
     return [p for p in PROVEEDORES if os.getenv(p["env"], "").strip()]
 
 
+ESPERA_MAX_LIMITE = 60  # segundos máximos que se espera ante un 429 antes de pasar al siguiente proveedor
+
+
+def _segundos_de_espera(r):
+    """Lee cuánto pide esperar el proveedor tras un 429. Devuelve None si no lo dice o no se entiende.
+
+    Acepta 'retry-after' en segundos y el formato de Groq/OpenAI en 'x-ratelimit-reset-*'
+    (por ejemplo '59.07s', '1m2s', '450ms', '8h23m59.9s')."""
+    cabeceras = getattr(r, "headers", None) or {}
+    # Si se acabaron las peticiones (p. ej. el cupo diario), manda 'reset-requests'; si no, 'reset-tokens'.
+    if str(cabeceras.get("x-ratelimit-remaining-requests", "")).strip() == "0":
+        orden = ("retry-after", "x-ratelimit-reset-requests")
+    else:
+        orden = ("retry-after", "x-ratelimit-reset-tokens")
+    for nombre in orden:
+        valor = cabeceras.get(nombre)
+        if not valor:
+            continue
+        valor = str(valor).strip()
+        try:
+            return float(valor)
+        except ValueError:
+            pass
+        partes = re.findall(r"(\d+(?:\.\d+)?)(ms|h|m|s)", valor)
+        if partes and "".join(n + u for n, u in partes) == valor:
+            factor = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+            return sum(float(n) * factor[u] for n, u in partes)
+    return None
+
+
+def _es_fallo_de_herramienta(r):
+    """True si el proveedor rechazó la llamada a una herramienta que generó el modelo (Groq: tool_use_failed).
+
+    Es un fallo aleatorio del modelo: repetir la misma petición suele funcionar."""
+    if r.status_code != 400:
+        return False
+    try:
+        return "tool_use_failed" in r.text
+    except (AttributeError, TypeError):
+        return False
+
+
 def _post_con_reintentos(url, **kwargs):
-    """POST con hasta 3 intentos y espera creciente. Reintenta solo en fallos de red o 5xx."""
+    """POST con hasta 3 intentos.
+
+    Reintenta en fallos de red, 5xx, 400 'tool_use_failed' (el modelo generó mal una herramienta)
+    y 429 cuando el proveedor pide esperar como mucho ESPERA_MAX_LIMITE segundos."""
     import time as _t
     ultimo = None
     for intento in range(3):
@@ -895,6 +942,18 @@ def _post_con_reintentos(url, **kwargs):
                 ultimo = r
                 _t.sleep(2 * (intento + 1))
                 continue
+            if _es_fallo_de_herramienta(r) and intento < 2:
+                print("  El modelo generó mal una herramienta. Repito la petición...")
+                ultimo = r
+                continue
+            if r.status_code == 429 and intento < 2:
+                espera = _segundos_de_espera(r)
+                if espera is not None and espera <= ESPERA_MAX_LIMITE:
+                    espera = max(1.0, espera + 1)
+                    print(f"  El proveedor pide esperar {espera:.0f} s por el límite de uso. Espero y reintento...")
+                    ultimo = r
+                    _t.sleep(espera)
+                    continue
             return r
         except requests.ConnectionError as e:
             ultimo = e
@@ -928,6 +987,56 @@ def guardar_limite(n):
     datos["limite_tokens_sesion"] = int(n)
     CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
     CONFIG_FILE.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+MODELOS_PREDETERMINADOS = {p["nombre"]: p["modelo"] for p in PROVEEDORES}
+
+
+def _leer_config():
+    try:
+        datos = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        return datos if isinstance(datos, dict) else {}
+    except (OSError, ValueError, json.JSONDecodeError):
+        return {}
+
+
+def aplicar_modelos_guardados():
+    """Aplica los modelos elegidos con /modelo usar (guardados en config.json) sobre los predeterminados."""
+    elegidos = _leer_config().get("modelos") or {}
+    if not isinstance(elegidos, dict):
+        return
+    for prov in PROVEEDORES:
+        valor = elegidos.get(prov["nombre"])
+        if isinstance(valor, str) and valor.strip():
+            prov["modelo"] = valor.strip()
+
+
+def modelo_usar(nombre, modelo):
+    """Elige el modelo de un proveedor y lo guarda en config.json. Con 'predeterminado' vuelve al de fábrica."""
+    prov = _proveedor_por_nombre(nombre)
+    if prov is None:
+        return "Proveedor no válido. Usa /proveedores para ver los nombres."
+    modelo = (modelo or "").strip()
+    if not modelo or any(c.isspace() for c in modelo):
+        return "Escribe un solo nombre de modelo. Ejemplo: /modelo usar groq openai/gpt-oss-20b"
+    datos = _leer_config()
+    elegidos = datos.get("modelos") if isinstance(datos.get("modelos"), dict) else {}
+    if modelo.lower() in ("predeterminado", "default"):
+        elegidos.pop(prov["nombre"], None)
+        prov["modelo"] = MODELOS_PREDETERMINADOS[prov["nombre"]]
+        mensaje = prov["nombre"] + " vuelve a su modelo predeterminado: " + prov["modelo"] + "."
+    else:
+        elegidos[prov["nombre"]] = modelo
+        prov["modelo"] = modelo
+        mensaje = ("Modelo de " + prov["nombre"] + ": " + modelo + ". Si no existe para tu clave, verás un error 404; "
+                   "revisa los disponibles con /modelo lista " + prov["nombre"].lower() + ".")
+    datos["modelos"] = elegidos
+    try:
+        CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CONFIG_FILE.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError as e:
+        return "No pude guardar la configuración: " + str(e)
+    return mensaje
 
 
 def limite_superado():
@@ -964,7 +1073,7 @@ def explicar_error_proveedor(prov, r):
                    "genera una nueva en el panel de " + nombre + ".")
     elif r.status_code == 404:
         consejo = ("el modelo " + str(prov.get("modelo")) + " no existe para tu cuenta. "
-                   "Lista los disponibles con /modelo lista y cambia el modelo.")
+                   "Lista los disponibles con /modelo lista y cámbialo con /modelo usar.")
     elif r.status_code == 429:
         consejo = ("llegaste al límite de peticiones de " + nombre + ". Espera un minuto o revisa tu cuota.")
     elif r.status_code >= 500:
@@ -1137,6 +1246,39 @@ def revisar_afirmaciones(texto, resultados):
     return texto
 
 
+PIDE_RENOMBRAR = re.compile(r"\brenombr|\brename|\bcambi\w*\s+(?:el\s+)?nombre", re.IGNORECASE)
+_IDENTIFICADOR = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _nombres_quitados(viejo, nuevo):
+    """Identificadores que estaban en el texto viejo de un Edit y ya no están en el nuevo (p. ej. 'precio' -> 'total')."""
+    import keyword
+    antes = set(_IDENTIFICADOR.findall(viejo or ""))
+    despues = set(_IDENTIFICADOR.findall(nuevo or ""))
+    return {n for n in antes - despues if len(n) >= 3 and not keyword.iskeyword(n)}
+
+
+def restos_de_renombrado(quitados_por_archivo):
+    """Busca, en los archivos editados, los nombres que el renombrado debía eliminar.
+
+    Recibe {ruta: {nombres}} y devuelve líneas 'ruta:N: texto' donde el nombre sigue apareciendo
+    como palabra completa. Solo lee; no cambia nada."""
+    todos = set().union(*quitados_por_archivo.values()) if quitados_por_archivo else set()
+    if not todos:
+        return []
+    patron = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(n) for n in sorted(todos)) + r")(?![A-Za-z0-9_])")
+    restos = []
+    for ruta in quitados_por_archivo:
+        try:
+            lineas = Path(ruta).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for i, linea in enumerate(lineas, 1):
+            if patron.search(linea):
+                restos.append(f"{ruta}:{i}: {linea.strip()[:120]}")
+    return restos
+
+
 def redactar_secretos(texto):
     """Sustituye claves con formato conocido por [oculto] antes de enviar un resultado al modelo."""
     for patron, _ in PATRONES_SECRETOS:
@@ -1179,6 +1321,9 @@ def responder(historial):
     vistos = set()
     correcciones = 0
     cambios_antes = len(_leer_indice())
+    pide_renombrar = bool(PIDE_RENOMBRAR.search(ultimo_usuario or ""))
+    quitados = {}            # {ruta: {nombres}} que los Edit de esta petición quitaron
+    renombrado_revisado = False
     for _ in range(MAX_PASOS):
         msg = None
         for prov in provs:
@@ -1194,6 +1339,18 @@ def responder(historial):
                 return resumen + "\n\nNingún proveedor respondió para terminar. Revisa tu conexión o tus claves."
             return "Ningún proveedor respondió. Revisa tus claves o inténtalo más tarde."
         llamadas = msg.get("tool_calls") or []
+        if not llamadas and pide_renombrar and quitados and not renombrado_revisado:
+            renombrado_revisado = True
+            restos = restos_de_renombrado(quitados)
+            if restos:
+                console.print(Text("Verificación del renombrado: el nombre viejo sigue apareciendo. Pido terminarlo.",
+                                   style="yellow"))
+                mensajes.append({"role": "assistant", "content": msg.get("content") or ""})
+                mensajes.append({"role": "user", "content":
+                                 "[Verificación automática de ChronoCode] El renombrado no está completo. "
+                                 "El nombre viejo sigue apareciendo en:\n" + redactar_secretos("\n".join(restos[:20])) +
+                                 "\nTermina el cambio con Edit en cada una de esas líneas y luego responde."})
+                continue
         if not llamadas:
             resultado_pendiente = aplicar_pendientes()
             turno_resultados.append(("Aplicar", resultado_pendiente or ""))
@@ -1209,6 +1366,11 @@ def responder(historial):
                     console.print(Text(("  ✓ " if ok else "  ✗ ") + Path(ruta).name + (": OK" if ok else ": " + v.strip()),
                                        style=("green" if ok else "red")))
             texto = revisar_afirmaciones(texto, turno_resultados)
+            if pide_renombrar and quitados:
+                restos = restos_de_renombrado(quitados)
+                if restos:
+                    texto += ("\n\n⚠️ Aviso: el renombrado no está completo. El nombre viejo sigue en:\n"
+                              + "\n".join(restos[:20]))
             escritos = [e["path"] for e in _leer_indice()[cambios_antes:]]
             if escritos:
                 texto = _ocultar_bloques_largos(texto, escritos)
@@ -1232,6 +1394,10 @@ def responder(historial):
                 resultado = ejecutar(nombre, args)
                 if nombre in ('Write', 'Edit', 'Delete') and str(resultado).startswith('OK'):
                     regenerar_mapa_si_cambio()
+                if nombre == "Edit" and str(resultado).startswith("OK") and isinstance(args, dict):
+                    nombres = _nombres_quitados(args.get("old_string"), args.get("new_string"))
+                    if nombres and args.get("path"):
+                        quitados.setdefault(str(args["path"]), set()).update(nombres)
             if resultado.startswith(("BLOQUEADO", "CANCELADO")):
                 console.print(Text(f"⛔ {nombre}: {resultado}", style="yellow"))
             if nombre in ("Write", "Edit") and "Verificación de sintaxis:" in resultado:
@@ -1262,7 +1428,7 @@ COMANDOS = [
     ("/clear", "Borra el chat"),
     ("/exit", "Sale del agente"),
     ("/key", "Añade o borra la clave de un proveedor"),
-    ("/modelo", "Lista los modelos de un proveedor: /modelo lista PROVEEDOR"),
+    ("/modelo", "Lista o elige modelos: /modelo lista PROVEEDOR · /modelo usar PROVEEDOR MODELO"),
     ("/rewind", "Deshace el último cambio (o los últimos N)"),
     ("/tokens", "Consumo de tokens. Con «limite N» fija un tope por sesión"),
     ("/mcp", "Usa el servicio MCP soportado (GitHub)"),
@@ -2314,8 +2480,13 @@ def manejar_comando(linea, historial):
         sub = arg.split(maxsplit=1)
         if len(sub) == 2 and sub[0] == "lista":
             print(modelo_lista(sub[1].strip()))
+        elif len(sub) == 2 and sub[0] == "usar" and len(sub[1].split()) >= 2:
+            prov_nombre, _, modelo = sub[1].strip().rpartition(" ")
+            print(modelo_usar(prov_nombre, modelo))
         else:
-            print("Uso: /modelo lista PROVEEDOR  (ejemplo: /modelo lista gemini)")
+            print("Uso: /modelo lista PROVEEDOR  (ejemplo: /modelo lista gemini)\n"
+                  "     /modelo usar PROVEEDOR MODELO  (ejemplo: /modelo usar groq openai/gpt-oss-20b)\n"
+                  "     /modelo usar PROVEEDOR predeterminado  (vuelve al modelo de fábrica)")
         return True
     if cmd == "/products":
         url = "https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/#productos"
@@ -2583,6 +2754,7 @@ def mostrar_tokens():
 
 def main():
     import sys as _sys
+    aplicar_modelos_guardados()
     if len(_sys.argv) >= 3 and _sys.argv[1] == "-p":
         _configuracion_inicial()
         historial = []

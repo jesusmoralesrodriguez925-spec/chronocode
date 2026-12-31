@@ -61,7 +61,7 @@ La primera vez, ChronoCode te pide tu clave de API y la guarda en un archivo `.e
 ## Primeros pasos
 
 1. Añade tu clave: `/key add GEMINI_API_KEY TU_CLAVE`
-2. Revisa los modelos disponibles: `/modelo lista gemini`
+2. Revisa los modelos disponibles: `/modelo lista gemini` (y elige otro con `/modelo usar gemini MODELO` si quieres)
 3. Escribe tu primera petición, por ejemplo: `crea un script saludo.py que pida tu nombre`
 
 ## Cómo funciona
@@ -71,14 +71,15 @@ La primera vez, ChronoCode te pide tu clave de API y la guarda en un archivo `.e
 3. **Lo que cambia algo pide confirmación.** Ves el cambio exacto y solo se aplica con tu `s`. Con `N` no pasa nada.
 4. **Verifica lo que escribe.** Cada archivo Python que cambia se revisa al momento (✓ o ✗). Al terminar, se revisan otra vez los archivos modificados.
 5. **Corrige si algo falla.** Si una prueba o un comando falla, intenta corregir y repetir, hasta 3 veces, siempre con tu confirmación.
+   Si pediste renombrar algo, comprueba al final que el nombre viejo ya no aparece en los archivos editados; si queda alguno, pide al modelo que lo termine (una vez) y, si sigue, te lo avisa con el archivo y la línea.
 6. **Revisa su propia respuesta.** Si el texto dice que hizo algo que ninguna herramienta confirmó, ChronoCode lo avisa al final.
 7. **Deja registro y se puede deshacer.** Cada acción queda anotada con fecha en `~/.chronocode/acciones.log`. Con `/rewind` deshaces la última acción, y con `/rewind N` las últimas N.
 
-Si un proveedor no responde, ChronoCode pasa al siguiente que tengas configurado y te dice por qué falló el anterior.
+Si el proveedor pide esperar por el límite de uso (error 429) un minuto o menos, ChronoCode espera y reintenta. Si el modelo genera mal una llamada a herramienta (error `tool_use_failed` de Groq), repite la petición hasta 2 veces. Si aun así no responde, pasa al siguiente proveedor que tengas configurado y te dice por qué falló el anterior.
 
 ## Proveedores de IA
 
-ChronoCode funciona con tu propia clave. Cada clave se añade con `/key add NOMBRE CLAVE`, y `/modelo lista NOMBRE` muestra los modelos disponibles para tu clave.
+ChronoCode funciona con tu propia clave. Cada clave se añade con `/key add NOMBRE CLAVE`, `/modelo lista NOMBRE` muestra los modelos disponibles para tu clave y `/modelo usar NOMBRE MODELO` elige uno (se guarda en `~/.chronocode/config.json`).
 
 | Proveedor | Logo | Variable de clave | Probado con clave real |
 |---|:---:|---|:---:|
@@ -104,6 +105,7 @@ Escribe `/` para ver el menú. Los principales:
 |---|---|
 | `/key add NOMBRE CLAVE` · `/key del NOMBRE` | Añade o borra la clave de un proveedor |
 | `/modelo lista PROVEEDOR` | Muestra los modelos disponibles para tu clave |
+| `/modelo usar PROVEEDOR MODELO` | Elige el modelo de ese proveedor (con `predeterminado` vuelve al de fábrica) |
 | `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
 | `/mcp` · `/mcp iniciar NOMBRE` | Muestra o conecta los servicios externos |
 | `/memory` · `/remember TEXTO` | Muestra o guarda lo que el agente recuerda |
