@@ -587,6 +587,40 @@ def listar_skills():
     return [m for m in (_leer_skill_meta(c) for c in sorted(SKILLS_DIR.iterdir()) if c.is_dir()) if m]
 
 
+def skill_importar(ruta):
+    """Importa un .md o .txt de YouSkills como skill del agente. Muestra el contenido y pide confirmación."""
+    origen = Path(os.path.expanduser(ruta.strip()))
+    if origen.suffix.lower() not in (".md", ".txt") or not origen.is_file():
+        return "Indica un archivo .md o .txt que exista. Ejemplo: /skills importar ~/Download/revisar-log.md"
+    if origen.stat().st_size > 20000:
+        return "El archivo es demasiado grande para ser un skill (máximo 20 KB)."
+    texto = origen.read_text(encoding="utf-8", errors="replace")
+    lineas = [l for l in texto.splitlines() if l.strip()]
+    nombre = origen.stem.strip().lower().replace(" ", "-")
+    if lineas and lineas[0].startswith("#"):
+        nombre = lineas[0].lstrip("#").strip().lower().replace(" ", "-")
+    nombre = re.sub(r"[^a-z0-9-]", "", nombre)[:60]
+    if not nombre:
+        return "No pude obtener un nombre válido para el skill."
+    desc = ""
+    for l in lineas[1:4]:
+        if not l.startswith("#") and not l.lower().startswith("instrucciones"):
+            desc = l.strip()
+            break
+    print("Se va a importar el skill: " + nombre)
+    print("Descripción: " + (desc or "(sin descripción)"))
+    print("--- contenido ---")
+    print(texto[:1500])
+    print("--- fin ---")
+    if not confirmar("¿Guardar el skill " + nombre + " en el agente?"):
+        return "Cancelado: no se guardó nada."
+    carpeta = SKILLS_DIR / nombre
+    carpeta.mkdir(parents=True, exist_ok=True)
+    cabecera = "---\nname: " + nombre + "\ndescription: " + (desc or "Skill importado de YouSkills") + "\n---\n\n"
+    (carpeta / "SKILL.md").write_text(cabecera + texto, encoding="utf-8")
+    return "Skill importado: " + nombre + ". Úsalo cuando la tarea coincida con su descripción."
+
+
 def skills_para_prompt():
     """Solo nombres y descripciones: el cuerpo se carga cuando el agente lo pide."""
     skills = listar_skills()
@@ -1115,6 +1149,19 @@ def redactar_secretos(texto):
     return texto
 
 
+def _ocultar_bloques_largos(texto, escritos):
+    """Si el turno creó o editó archivos, el resumen no repite su código: los bloques largos se sustituyen por una línea."""
+    nombres = ", ".join(sorted({Path(str(r)).name for r in escritos})) or "el archivo"
+
+    def sustituir(m):
+        bloque = m.group(0)
+        if bloque.count("\n") < 6:
+            return bloque
+        return "(código omitido en el resumen; está guardado en " + nombres + ")"
+
+    return re.sub(r"```.*?```", sustituir, texto, flags=re.S)
+
+
 def responder(historial):
     """Repite: pide al modelo, ejecuta herramientas, devuelve resultados, hasta texto final."""
     provs = proveedores_activos()
@@ -1164,6 +1211,9 @@ def responder(historial):
                     console.print(Text(("  ✓ " if ok else "  ✗ ") + Path(ruta).name + (": OK" if ok else ": " + v.strip()),
                                        style=("green" if ok else "red")))
             texto = revisar_afirmaciones(texto, turno_resultados)
+            escritos = [e["path"] for e in _leer_indice()[cambios_antes:]]
+            if escritos:
+                texto = _ocultar_bloques_largos(texto, escritos)
             historial.append({"role": "assistant", "content": texto})
             return texto
         mensajes.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": llamadas})
@@ -1224,6 +1274,7 @@ COMANDOS = [
     ("/mapa", "Mapa de clases y funciones del proyecto"),
     ("/comando", "Crea y usa tus comandos personalizados: /comando nuevo NOMBRE"),
     ("/products", "Abre la tienda de stickers de ChronoCode"),
+    ("/skills importar", "Importa un skill .md o .txt desde tu carpeta de descargas"),
     ("/skills", "Lista tus skills (o /skills nuevo NOMBRE)"),
     ("/diff", "Muestra los cambios de git"),
     ("/file", "Carga un archivo en la conversación"),
@@ -2220,6 +2271,9 @@ def manejar_comando(linea, historial):
         print("Uso: /comando lista | /comando nuevo NOMBRE | /comando borrar NOMBRE")
         return True
     if cmd == "/skills":
+        if arg.startswith("importar "):
+            print(skill_importar(arg[len("importar "):]))
+            return True
         if arg.startswith("nuevo ") or arg.startswith("editar "):
             accion, nombre = arg.split(maxsplit=1)
             nombre = nombre.strip()
