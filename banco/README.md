@@ -33,7 +33,7 @@ La respuesta es utilidades.py, línea 4 (grep -n "def calcular" utilidades.py)
 6
 crea rewind-test.txt con hola, luego /rewind 1
 ls rewind-test.txt falla con "No such file"
-
+```
 Medir
 
 Por cada tarea anota: si quedó bien (sí/no), el tiempo desde que envías la petición hasta la respuesta final, y las confirmaciones que pediste (s o N).
