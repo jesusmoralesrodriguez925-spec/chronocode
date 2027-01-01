@@ -107,7 +107,7 @@ Escribe `/` para ver el menú. Los principales:
 | `/modelo lista PROVEEDOR` | Muestra los modelos disponibles para tu clave |
 | `/modelo usar PROVEEDOR MODELO` | Elige el modelo de ese proveedor (con `predeterminado` vuelve al de fábrica) |
 | `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
-| `/mcp` · `/mcp iniciar NOMBRE` | Muestra o conecta los servicios externos |
+| `/mcp` · `/mcp iniciar NOMBRE` · `/mcp desconectar NOMBRE` | Muestra el estado de los servicios, conecta o desconecta uno |
 | `/memory` · `/remember TEXTO` | Muestra o guarda lo que el agente recuerda |
 | `/plan TAREA` | Propone un plan sin ejecutar nada |
 | `/mapa` | Mapa de clases y funciones del proyecto |
@@ -166,7 +166,11 @@ ChronoCode conecta servicios externos mediante el estándar MCP. Los servicios p
 | `filesystem` | <img src="assets/logos/filesystem.svg" width="24" alt="Filesystem"> | Leer y escribir archivos de la carpeta actual | Nada |
 | `web-search` | <img src="assets/logos/web-search.svg" width="24" alt="Búsqueda web"> | Búsqueda en internet con Brave Search | `BRAVE_API_KEY` en `.env` |
 
-Para conectar uno: `/mcp iniciar github`. Después, menciónalo con `@` en tu petición:
+Para conectar uno: `/mcp iniciar NOMBRE`. Al conectarlo por primera vez, ChronoCode te pide lo necesario (por ejemplo, la clave de Brave Search, con las instrucciones para conseguirla) y la guarda en `.env` sin que tengas que editar nada. Desde ese momento, el servicio se conecta solo cada vez que abres ChronoCode, sin mensajes. Para dejar de conectarlo: `/mcp desconectar NOMBRE`.
+
+Los servicios de `filesystem` y `web-search` se instalan una sola vez en tu carpeta de ChronoCode. Después arrancan rápido.
+
+Menciona un servicio con `@` en tu petición:
 
 - `@github lista mis repositorios` (lectura, sin confirmación)
 - `@github crea un issue de prueba en chronocode` (escritura, pide tu `s`)
