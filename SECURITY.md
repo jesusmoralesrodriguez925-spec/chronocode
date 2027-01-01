@@ -39,7 +39,6 @@ Son de interés los problemas que afecten a:
 - La escritura o el borrado de archivos fuera del directorio de trabajo, o en rutas sensibles.
 - La exposición de API Keys, del archivo `.env` o de otros secretos del usuario.
 - La inyección de instrucciones a través de las respuestas del modelo o de los archivos procesados.
-- El servidor local (`/servir`): acceso a archivos ocultos o fuera de la carpeta del proyecto.
 - La instalación (`install.sh`) y la configuración del alias global.
 
 No son de interés, salvo impacto de seguridad demostrable, las limitaciones conocidas de las capas heurísticas (lista de comandos peligrosos y revisión de intenciones), que reducen el riesgo pero no son un aislamiento completo, ni los fallos de los proveedores de IA de terceros.
