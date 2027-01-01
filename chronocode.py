@@ -1898,9 +1898,12 @@ class ClienteMCP:
 
     def __init__(self, nombre, comando):
         self.nombre = nombre
-        self.proc = subprocess.Popen(_shlex.split(comando), stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                     text=True, bufsize=1)
+        args = comando if isinstance(comando, list) else _shlex.split(comando)
+        MCP_DIR.mkdir(parents=True, exist_ok=True)
+        self.log = MCP_DIR / (nombre + ".log")
+        self._log_f = open(self.log, "a", encoding="utf-8")
+        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=self._log_f, text=True, bufsize=1)
         self._id = 0
 
     def _enviar(self, mensaje):
@@ -1923,7 +1926,7 @@ class ClienteMCP:
                 raise RuntimeError("el servidor no respondió en 20 segundos")
             linea = self.proc.stdout.readline()
             if not linea:
-                detalle = (self.proc.stderr.read() or "")[-300:].strip()
+                detalle = _ultimas_lineas(self.log)
                 raise RuntimeError("el servidor se cerró" + (": " + detalle if detalle else ""))
             try:
                 r = json.loads(linea)
@@ -1948,6 +1951,10 @@ class ClienteMCP:
     def cerrar(self):
         try:
             self.proc.kill()
+        except OSError:
+            pass
+        try:
+            self._log_f.close()
         except OSError:
             pass
 
@@ -2018,7 +2025,7 @@ class ClienteMCPHttp:
         self._sesion = None
 
 
-def mcp_arrancar(nombre):
+def mcp_arrancar(nombre, preguntar=True):
     servidores, error = leer_servidores_mcp()
     if error:
         return error
@@ -2026,22 +2033,45 @@ def mcp_arrancar(nombre):
     if not isinstance(cfg, dict):
         return "No existe el servidor " + nombre + " en mcp.json."
     if not cfg.get("habilitado"):
-        return nombre + " está deshabilitado en mcp.json (pon \"habilitado\": true para usarlo)."
+        return nombre + " está deshabilitado en mcp.json."
     if nombre in MCP_SESIONES:
-        return nombre + " ya está en marcha."
-    comando = cfg.get("comando") or cfg.get("url", "")
-    console.print(Panel("Se va a iniciar el servidor MCP:\n" + comando,
-                        title="Servidor MCP", border_style="yellow", expand=False))
-    if not confirmar("¿Iniciar " + nombre + "?"):
-        return "CANCELADO por el usuario."
+        return nombre + " ya está conectado."
+    if preguntar and not cfg.get("auto"):
+        console.print(Panel("Se va a conectar el servicio MCP: " + nombre, title="Servidor MCP",
+                            border_style="yellow", expand=False))
+        if not confirmar("¿Conectar " + nombre + "?"):
+            return "CANCELADO por el usuario."
     try:
-        cliente = ClienteMCPHttp(nombre, cfg) if cfg.get("url") else ClienteMCP(nombre, comando)
-        herramientas = cliente.iniciar()
-    except (OSError, RuntimeError, ValueError) as e:
-        return "No se pudo iniciar " + nombre + ": " + str(e)[:200]
-    MCP_SESIONES[nombre] = {"cliente": cliente, "herramientas": herramientas}
-    nombres = ", ".join(t.get("name", "?") for t in herramientas) or "ninguna"
-    return nombre + " en marcha. Herramientas: " + nombres
+        _conectar(nombre, cfg)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, requests.RequestException) as e:
+        MCP_ERRORES[nombre] = str(e)[:200]
+        return "No se pudo conectar " + nombre + ": " + str(e)[:200]
+    cfg["auto"] = True
+    _guardar_servidores(servidores)
+    nombres = ", ".join(t.get("name", "?") for t in MCP_SESIONES[nombre]["herramientas"]) or "ninguna"
+    return nombre + " conectado. Se conectará solo cada vez que abras ChronoCode. Herramientas: " + nombres
+
+
+def mcp_desconectar(nombre):
+    servidores, error = leer_servidores_mcp()
+    if error or not servidores or nombre not in servidores:
+        return "No existe el servidor " + nombre + "."
+    servidores[nombre]["auto"] = False
+    _guardar_servidores(servidores)
+    if nombre in MCP_SESIONES:
+        mcp_parar(nombre)
+    return nombre + " desconectado. No se volverá a conectar solo."
+
+
+def mcp_autoconectar():
+    """Al abrir ChronoCode conecta en segundo plano los servicios que quedaron conectados. Sin mensajes."""
+    servidores, _ = leer_servidores_mcp()
+    for nombre, cfg in (servidores or {}).items():
+        if isinstance(cfg, dict) and cfg.get("habilitado") and cfg.get("auto") and nombre not in MCP_SESIONES:
+            try:
+                _conectar(nombre, cfg)
+            except Exception as e:
+                MCP_ERRORES[nombre] = str(e)[:200]
 
 
 def mcp_parar(nombre=None):
@@ -2203,44 +2233,114 @@ def modelo_lista(nombre):
 
 
 PRESETS = {
-    "filesystem": {"comando": "npx -y @modelcontextprotocol/server-filesystem@2.5.0 ."},
+    "filesystem": {"paquete": "@modelcontextprotocol/server-filesystem@2.5.0", "args": ["."]},
     "github": {"url": "https://api.githubcopilot.com/mcp/"},
-    "web-search": {"comando": "npx -y @brave/brave-search-mcp-server@2.2.0 --transport stdio"},
+    "web-search": {"paquete": "@brave/brave-search-mcp-server@2.2.0", "args": ["--transport", "stdio"]},
 }
+MCP_DIR = Path.home() / ".chronocode" / "mcp"
+MCP_ERRORES = {}
+
+
+def _ultimas_lineas(ruta, n=6):
+    try:
+        return "\n".join(Path(ruta).read_text(encoding="utf-8", errors="replace").splitlines()[-n:])[-400:]
+    except OSError:
+        return ""
+
+
+def _nombre_paquete(especificador):
+    return re.sub(r"@[^/]+$", "", especificador)
+
+
+def _comando_preset(nombre):
+    """Instala el paquete MCP en su carpeta (solo la primera vez) y devuelve el comando node para ejecutarlo."""
+    cfg = PRESETS[nombre]
+    if shutil.which("node") is None:
+        raise RuntimeError("falta node. Instálalo con: pkg install nodejs-lts")
+    carpeta = MCP_DIR / nombre
+    carpeta.mkdir(parents=True, exist_ok=True)
+    especificador = cfg["paquete"]
+    paquete_dir = carpeta / "node_modules" / _nombre_paquete(especificador)
+    pkg_json = paquete_dir / "package.json"
+    if not pkg_json.is_file():
+        r = subprocess.run(["npm", "install", "--prefix", str(carpeta), "--no-audit", "--no-fund", especificador],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode != 0 or not pkg_json.is_file():
+            raise RuntimeError("no se pudo instalar " + especificador + ": " + (r.stderr or r.stdout)[-200:].strip())
+    datos = json.loads(pkg_json.read_text(encoding="utf-8"))
+    bin_ = datos.get("bin")
+    ruta_bin = bin_ if isinstance(bin_, str) else next(iter(bin_.values()))
+    return ["node", str(paquete_dir / ruta_bin)] + cfg.get("args", [])
+
+
+def _conectar(nombre, cfg):
+    """Conecta un servidor sin preguntar. Lanza RuntimeError si no se puede."""
+    if nombre in MCP_SESIONES:
+        return
+    if cfg.get("url"):
+        cliente = ClienteMCPHttp(nombre, cfg)
+        herramientas = cliente.iniciar()
+    else:
+        comando = _comando_preset(nombre) if cfg.get("preset") in PRESETS else _shlex.split(cfg.get("comando", ""))
+        cliente = ClienteMCP(nombre, comando)
+        try:
+            herramientas = cliente.iniciar()
+        except Exception:
+            cliente.cerrar()
+            raise
+    MCP_SESIONES[nombre] = {"cliente": cliente, "herramientas": herramientas}
+    MCP_ERRORES.pop(nombre, None)
 
 
 def mcp_presets_estado():
-    """Lista los MCP de fábrica y si están conectados en esta sesión."""
-    lineas = ["MCP disponibles:"]
-    for nombre in PRESETS:
-        estado = "Conectado" if nombre in MCP_SESIONES else "Desconectado"
+    """Estado de cada servicio: conectado, automático, con error o desconectado."""
+    servidores, _ = leer_servidores_mcp()
+    servidores = servidores or {}
+    nombres = list(PRESETS) + [n for n in servidores if n not in PRESETS]
+    lineas = ["Servicios MCP:"]
+    for nombre in nombres:
+        cfg = servidores.get(nombre) if isinstance(servidores.get(nombre), dict) else {}
+        if nombre in MCP_SESIONES:
+            estado = "Conectado" + (" (automático)" if cfg.get("auto") else "")
+        elif nombre in MCP_ERRORES:
+            estado = "Error: " + MCP_ERRORES[nombre][:80]
+        else:
+            estado = "Desconectado"
         lineas.append("  " + nombre.ljust(12) + " " + estado)
-    lineas.append("Inicia uno con /mcp iniciar NOMBRE.")
+    lineas.append("Conectar: /mcp iniciar NOMBRE · Desconectar: /mcp desconectar NOMBRE")
     return "\n".join(lineas)
 
 
 def mcp_preset_iniciar(nombre):
-    """Inicia un MCP de fábrica. GitHub toma su token del .env (GITHUB_TOKEN)."""
-    if nombre == "web-search" and not os.getenv("BRAVE_API_KEY", "").strip():
-        return ("⚠️ Para buscar en internet, necesitas una clave de Brave Search. "
-                "Créala en brave.com/search/api y ponla en tu archivo .env como BRAVE_API_KEY=tu_clave")
-    if nombre == "github":
-        token = os.getenv("GITHUB_TOKEN", "").strip()
-        servidores, _ = leer_servidores_mcp()
-        servidores = servidores or {}
-        if not token and "github" not in servidores:
-            return ("⚠️ Para usar GitHub, necesitas un token. Ve a github.com/settings/tokens, "
-                    "créalo y ponlo en tu archivo .env como GITHUB_TOKEN=tu_token")
-        if token:
-            servidores["github"] = {"url": PRESETS["github"]["url"], "habilitado": True,
-                                    "headers": {"Authorization": "Bearer " + token}}
-            _guardar_servidores(servidores)
-        return mcp_arrancar("github")
+    """Inicia un servicio de fábrica. web-search pide la clave de Brave y la guarda en .env."""
     servidores, _ = leer_servidores_mcp()
     servidores = servidores or {}
-    if nombre not in servidores:
-        servidores[nombre] = {"comando": PRESETS[nombre]["comando"], "habilitado": True}
-        _guardar_servidores(servidores)
+    if nombre == "github":
+        token = os.getenv("GITHUB_TOKEN", "").strip()
+        if token:
+            servidores["github"] = {"url": PRESETS["github"]["url"], "habilitado": True,
+                                    "headers": {"Authorization": "Bearer " + token},
+                                    "auto": bool((servidores.get("github") or {}).get("auto"))}
+            _guardar_servidores(servidores)
+        elif "github" not in servidores:
+            return ("Para usar GitHub necesitas un token. Ve a github.com/settings/tokens, créalo y "
+                    "ponlo en tu archivo .env como GITHUB_TOKEN=tu_token")
+        return mcp_arrancar("github")
+    if nombre == "web-search" and not os.getenv("BRAVE_API_KEY", "").strip():
+        console.print(Panel(
+            "Para buscar en internet necesitas una API key de Brave Search.\n"
+            "1. Entra en brave.com/search/api y crea una cuenta.\n"
+            "2. Crea una API key en la sección de API.\n"
+            "3. Cópiala y pégala abajo. No se muestra mientras la escribes.",
+            title="API key de Brave Search", border_style="cyan", expand=False))
+        clave = getpass.getpass("Pega tu API key de Brave: ").strip()
+        if len(clave) < 10:
+            return "La clave parece demasiado corta. Vuelve a ejecutar /mcp iniciar web-search."
+        _guardar_env("BRAVE_API_KEY", clave)
+        print("Clave guardada en .env. Conectando...")
+    previo = servidores.get(nombre) if isinstance(servidores.get(nombre), dict) else {}
+    servidores[nombre] = {"preset": nombre, "habilitado": True, "auto": bool(previo.get("auto"))}
+    _guardar_servidores(servidores)
     return mcp_arrancar(nombre)
 
 
@@ -2546,6 +2646,9 @@ def manejar_comando(linea, historial):
         if sub and sub[0] in ("del", "quitar") and len(sub) == 2:
             print(mcp_del(sub[1].strip()))
             return True
+        if sub and sub[0] == "desconectar" and len(sub) == 2:
+            print(mcp_desconectar(sub[1].strip()))
+            return True
         if sub and sub[0] == "iniciar" and len(sub) == 2:
             print(mcp_arrancar(sub[1]))
         elif sub and sub[0] == "parar":
@@ -2774,6 +2877,7 @@ def main():
             print("ERROR: " + str(e))
         return
     _configuracion_inicial()
+    threading.Thread(target=mcp_autoconectar, daemon=True).start()
     nombres = " > ".join(p["nombre"] for p in proveedores_activos()) or "ninguno"
     mostrar_banner(nombres)
     historial = []
