@@ -9,9 +9,9 @@ bash banco/banco_reset.sh
 cd ~/banco-chronocode
 chronocode
 Copia banco/banco_resultados.md a tu carpeta y anota cada intento (si una tarea se corta, anótala como intento aparte).
-
-Tareas
-
+```
+## Tareas
+```bash
 #
 1
 Petición (texto exacto)
@@ -34,6 +34,6 @@ La respuesta es utilidades.py, línea 4 (grep -n "def calcular" utilidades.py)
 crea rewind-test.txt con hola, luego /rewind 1
 ls rewind-test.txt falla con "No such file"
 ```
-Medir
+## Medir
 
 Por cada tarea anota: si quedó bien (sí/no), el tiempo desde que envías la petición hasta la respuesta final, y las confirmaciones que pediste (s o N).
