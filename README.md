@@ -108,7 +108,7 @@ Escribe `/` para ver el menú. Los principales:
 | `/modelo usar PROVEEDOR MODELO` | Elige el modelo de ese proveedor (con `predeterminado` vuelve al de fábrica) |
 | `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
 | `/mcp` · `/mcp iniciar NOMBRE` · `/mcp desconectar NOMBRE` | Muestra el estado de los servicios, conecta o desconecta uno |
-| `/memory` · `/remember TEXTO` | Muestra o guarda lo que el agente recuerda |
+| `/memory` · `/remember TEXTO` | Muestra la memoria (con su ruta y la fecha del último cambio) o guarda una línea nueva |
 | `/plan TAREA` | Propone un plan sin ejecutar nada |
 | `/mapa` | Mapa de clases y funciones del proyecto |
 | `/skills` · `/skills nuevo NOMBRE` · `/skills editar NOMBRE` | Lista, crea o edita skills dentro del chat |
