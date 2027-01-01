@@ -2487,8 +2487,7 @@ def manejar_comando(linea, historial):
         print(recordar(arg))
         return True
     if cmd == "/memory":
-        contenido = leer_memoria().strip()
-        print(contenido if contenido else "Aún no tienes memoria guardada. Usa /remember TEXTO.")
+        mostrar_memoria()
         return True
     if cmd == "/mapa":
         mapa = generar_mapa(".")
@@ -2777,6 +2776,19 @@ def mostrar_ayuda():
 
 
 RUTA_MEMORIA = Path.home() / "Chrono.md"
+
+
+def mostrar_memoria():
+    """Muestra la memoria leyéndola del disco en este momento, con su ruta y la fecha del último cambio."""
+    if not RUTA_MEMORIA.exists():
+        print("Aún no tienes memoria. Guarda algo con /remember TEXTO.")
+        return
+    cuando = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(RUTA_MEMORIA.stat().st_mtime))
+    print("Memoria: " + str(RUTA_MEMORIA) + " (último cambio: " + cuando + ")")
+    local = Path.cwd() / "Chrono.md"
+    if local.exists() and local.resolve() != RUTA_MEMORIA.resolve():
+        print("Aviso: hay otro Chrono.md en esta carpeta. ChronoCode usa solo " + str(RUTA_MEMORIA) + ".")
+    print(RUTA_MEMORIA.read_text(encoding="utf-8").strip() or "(vacía)")
 
 
 def leer_memoria():
