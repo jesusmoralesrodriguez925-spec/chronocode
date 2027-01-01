@@ -7,7 +7,6 @@ Gracias por tu interés en mejorar ChronoCode. Las contribuciones de la comunida
 Abre un [Issue](https://github.com/jesusmoralesrodriguez925-spec/chronocode/issues) e incluye:
 
 - Una descripción clara del problema y los pasos para reproducirlo.
-- El sistema operativo (Termux, Windows, macOS o Linux) y la versión de Python.
 - El proveedor de IA que usabas (Gemini, Groq u otro).
 
 ## Proponer una mejora
