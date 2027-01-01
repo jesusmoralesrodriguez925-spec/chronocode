@@ -55,7 +55,7 @@ def mostrar_banner(proveedores):
     """Dibuja una sola vez el banner: mascota a la izquierda, textos a la derecha."""
     mascota = Text("\n".join(FRAME_IDLE), style="bold green", no_wrap=True)
     derecha = Text()
-    derecha.append("ChronoCode v2.0", style="bold green")
+    derecha.append("ChronoCode v2.1.2", style="bold green")
     derecha.append("\n>_ agente de IA para tu terminal", style="cyan")
     derecha.append("\nProveedores: " + proveedores, style="green")
     layout = Layout()
@@ -1428,6 +1428,7 @@ COMANDOS = [
     ("/clear", "Borra el chat"),
     ("/exit", "Sale del agente"),
     ("/key", "Añade o borra la clave de un proveedor"),
+    ("/proveedores", "Muestra los proveedores de IA soportados y si tienen clave"),
     ("/modelo", "Lista o elige modelos: /modelo lista PROVEEDOR · /modelo usar PROVEEDOR MODELO"),
     ("/rewind", "Deshace el último cambio (o los últimos N)"),
     ("/tokens", "Consumo de tokens. Con «limite N» fija un tope por sesión"),
@@ -2594,6 +2595,13 @@ def manejar_comando(linea, historial):
             print("Uso: /modelo lista PROVEEDOR  (ejemplo: /modelo lista gemini)\n"
                   "     /modelo usar PROVEEDOR MODELO  (ejemplo: /modelo usar groq openai/gpt-oss-20b)\n"
                   "     /modelo usar PROVEEDOR predeterminado  (vuelve al modelo de fábrica)")
+        return True
+    if cmd == "/proveedores":
+        print("Proveedores de IA soportados (el nombre que usas con /modelo y /key):")
+        for pr in PROVEEDORES:
+            clave = os.getenv(pr["env"], "").strip()
+            estado = "con clave (****" + clave[-4:] + ")" if clave else "sin clave"
+            print("  " + pr["nombre"].ljust(14) + " " + estado)
         return True
     if cmd == "/products":
         url = "https://jesusmoralesrodriguez925-spec.github.io/chronocode-web/#productos"
