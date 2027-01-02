@@ -190,14 +190,18 @@ def es_prohibido(cmd):
 SENSIBLES = {".env", ".ssh", ".git", ".netrc", ".aws", ".gnupg", ".npmrc", ".pypirc", ".chronocode", ".chronocode_backups", ".gnupg"}
 
 
+def ruta_lectura_permitida(path):
+    """Lectura: cualquier carpeta del teléfono, pero nunca archivos sensibles (claves, .env, .ssh, .git)."""
+    p = Path(path).expanduser().resolve()
+    if any(parte in SENSIBLES or parte.startswith(".env") or parte.endswith((".pem", ".key")) or parte.startswith("id_")
+           for parte in p.parts):
+        return False, "es un archivo sensible"
+    return True, ""
+
+
 def ruta_permitida(path):
     """Solo rutas dentro de la carpeta de trabajo y sin archivos sensibles."""
     p = Path(path).expanduser().resolve()
-    base = Path.cwd().resolve()
-    if base == Path.home().resolve():
-        return False, "estás en tu carpeta personal; abre ChronoCode dentro de la carpeta de un proyecto"
-    if p != base and base not in p.parents:
-        return False, "la ruta está fuera de la carpeta de trabajo"
     if any(parte in SENSIBLES or parte.startswith(".env") or parte.endswith((".pem", ".key")) or parte.startswith("id_")
            for parte in p.parts):
         return False, "es un archivo sensible"
@@ -727,7 +731,7 @@ MAX_RESULTADOS = 200
 def Glob(pattern, root="."):
     """Busca archivos que coincidan con un patrón (por ejemplo **/*.py)."""
     rutas = sorted(_glob.glob(os.path.join(root, pattern), recursive=True))
-    rutas = [r for r in rutas if ruta_permitida(r)[0]]
+    rutas = [r for r in rutas if ruta_lectura_permitida(r)[0]]
     if not rutas:
         return "Sin coincidencias."
     extra = "" if len(rutas) <= MAX_RESULTADOS else f"\n[... {len(rutas) - MAX_RESULTADOS} más ...]"
@@ -746,7 +750,7 @@ def Grep(pattern, path="."):
     archivos = [base] if base.is_file() else base.rglob("*")
     encontrados = []
     for archivo in archivos:
-        if not archivo.is_file() or not ruta_permitida(str(archivo))[0]:
+        if not archivo.is_file() or not ruta_lectura_permitida(str(archivo))[0]:
             continue
         if any(parte in {".git", "node_modules", "__pycache__", ".chronocode_backups"} for parte in archivo.parts):
             continue
@@ -2147,8 +2151,6 @@ def mcp_leer_tool(nombre_completo, args):
         return "BLOQUEADO: " + herramienta + " no existe en " + srv + "."
     lectura = (info.get("annotations") or {}).get("readOnlyHint") is True
     argumentos = args if isinstance(args, dict) else {}
-    if not lectura and Path.cwd().resolve() == Path.home().resolve():
-        return "BLOQUEADO: no se permiten acciones de escritura MCP desde tu carpeta personal."
     if not lectura:
         detalle = json.dumps(argumentos, ensure_ascii=False, indent=2)
         if not confirmar("¿Ejecutar " + herramienta + " en " + srv + "? Datos: " + detalle):

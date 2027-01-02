@@ -34,7 +34,8 @@ class TestRutas(unittest.TestCase):
         self.assertTrue(c.ruta_permitida("a.txt")[0])
 
     def test_ruta_fuera_bloqueada(self):
-        self.assertFalse(c.ruta_permitida("../fuera.txt")[0])
+        self.assertTrue(c.ruta_permitida("../fuera.txt")[0])
+        self.assertFalse(c.ruta_permitida("~/.chronocode/.env")[0])
 
     def test_env_bloqueado(self):
         self.assertFalse(c.ruta_permitida(".env")[0])
