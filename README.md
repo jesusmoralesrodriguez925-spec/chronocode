@@ -109,6 +109,8 @@ Escribe `/` para ver el menú. Los principales:
 | `/rewind [N]` | Deshace el último cambio, o los últimos N de la sesión |
 | `/mcp` · `/mcp iniciar NOMBRE` · `/mcp desconectar NOMBRE` | Muestra el estado de los servicios, conecta o desconecta uno |
 | `/memory` · `/remember TEXTO` | Muestra la memoria (con su ruta y la fecha del último cambio) o guarda una línea nueva |
+| `/memory borrar` · `/memory borrar N` | Lista tus recuerdos o borra uno (pide tu `s`) |
+| `/init` | Crea `CHRONO.md` con el resumen de la carpeta del proyecto (pide tu `s`) |
 | `/plan TAREA` | Propone un plan sin ejecutar nada |
 | `/mapa` | Mapa de clases y funciones del proyecto |
 | `/skills` · `/skills nuevo NOMBRE` · `/skills editar NOMBRE` | Lista, crea o edita skills dentro del chat |
@@ -120,6 +122,21 @@ Escribe `/` para ver el menú. Los principales:
 | `/help` · `/clear` · `/exit` | Ayuda, borra el chat o sale |
 
 Los comandos que empiezan con `!` se ejecutan directamente en Termux, sin pasar por el modelo: `!ls`, `!git status`. Con `!cd RUTA` cambias la carpeta donde se ejecutan.
+
+## Memoria
+
+ChronoCode tiene dos memorias, y se usan juntas en cada petición:
+
+- **Personal (`~/Chrono.md`)**: preferencias y datos que el agente debe recordar siempre. Se guarda con `/remember TEXTO` y se revisa con `/memory`. Para borrar un recuerdo: `/memory borrar` lista los recuerdos, y `/memory borrar N` borra el número N (pide tu `s`).
+- **Del proyecto (`CHRONO.md`)**: un resumen de la carpeta de trabajo. Se crea con `/init`, que revisa la estructura, los tipos de archivo, si hay pruebas y el inicio del README. No copia contenido de otros sitios.
+
+Ambas memorias pasan al modelo, así que conviene guardar preferencias y contexto, no datos falsos.
+
+## Acceso a tus archivos
+
+El agente puede **leer** cualquier carpeta de tu teléfono, incluida tu carpeta personal. **Escribir o borrar** también puede hacerlo en cualquier carpeta, pero cada cambio pide tu `s` antes de ejecutarse, y queda una copia para deshacerlo con `/rewind`.
+
+Siempre quedan bloqueados, en lectura y en escritura: los archivos con claves (`.env`, claves privadas), la carpeta `.ssh` y los repositorios `.git`. También los comandos peligrosos (borrar la raíz, `sudo`, reinicios y descargas que se ejecutan directamente).
 
 ## Comandos personalizados y skills
 
